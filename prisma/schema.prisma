@@ -1,0 +1,154 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum EventStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+model User {
+  id               String   @id @default(cuid())
+  name             String
+  email            String   @unique
+  passwordHash     String
+  organizationName String?
+  createdAt        DateTime @default(now())
+  events           Event[]
+}
+
+model Module {
+  id           String        @id @default(cuid())
+  slug         String        @unique
+  name         String
+  summary      String?
+  description  String?
+  features     Json          @default("[]")
+  icon         String?
+  color        String?
+  useCase      String?
+  price        Int
+  isActive     Boolean       @default(true)
+  comingSoon   Boolean       @default(false)
+  eventModules EventModule[]
+}
+
+model Event {
+  id           String        @id @default(cuid())
+  userId       String?
+  title        String
+  description  String?
+  judgePin     String
+  status       EventStatus   @default(DRAFT)
+  eventDate    DateTime?
+  totalPrice   Int           @default(0)
+  createdAt    DateTime      @default(now())
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  modules      EventModule[]
+  categories   Category[]
+  judges       Judge[]
+  participants Participant[]
+  scores       Score[]
+  matches      Match[]
+
+  @@index([userId])
+}
+
+model Category {
+  id           String        @id @default(cuid())
+  eventId      String
+  name         String
+  createdAt    DateTime      @default(now())
+  event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  participants Participant[]
+  matches      Match[]
+
+  @@unique([eventId, name])
+  @@index([eventId])
+}
+
+model Judge {
+  id          String   @id @default(cuid())
+  eventId     String
+  name        String
+  pin         String?
+  categoryIds String[] @default([])
+  createdAt   DateTime @default(now())
+  event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, name])
+  @@index([eventId])
+}
+
+model EventModule {
+  id       String @id @default(cuid())
+  eventId  String
+  moduleId String
+  config   Json   @default("{}")
+  event    Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  module   Module @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+
+  @@unique([eventId, moduleId])
+  @@index([eventId])
+  @@index([moduleId])
+}
+
+model Participant {
+  id         String   @id @default(cuid())
+  eventId    String
+  categoryId String
+  name       String
+  code       String
+  createdAt  DateTime @default(now())
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  scores     Score[]
+
+  @@unique([eventId, code])
+  @@index([eventId])
+  @@index([categoryId])
+}
+
+model Score {
+  id            String      @id @default(cuid())
+  eventId       String
+  participantId String
+  moduleSlug    String
+  judgeName     String
+  scoreData     Json
+  totalScore    Decimal     @db.Decimal(10, 2)
+  createdAt     DateTime    @default(now())
+  event         Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, moduleSlug])
+  @@index([participantId])
+}
+
+model Match {
+  id             String   @id @default(cuid())
+  eventId        String
+  categoryId     String
+  round          Int
+  matchOrder     Int
+  participantAId String?
+  participantBId String?
+  scoreA         Int?
+  scoreB         Int?
+  winnerId       String?
+  nextMatchId    String?
+  nextSlot       String?
+  status         String   @default("PENDING")
+  updatedBy      String?
+  updatedAt      DateTime @updatedAt
+  event          Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category       Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, categoryId])
+}

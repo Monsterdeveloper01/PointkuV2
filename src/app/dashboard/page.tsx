@@ -1,0 +1,173 @@
+import Link from "next/link";
+import { ArrowRight, Calendar, Layers, Plus } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { requireUser } from "@/core/auth/session";
+import { formatRupiah } from "@/core/cart";
+import { getEventStatusLabel, type EventStatus } from "@/core/events";
+import { prisma } from "@/lib/prisma";
+
+export const dynamic = "force-dynamic";
+
+const STATUS_BADGE_VARIANT: Record<
+  EventStatus,
+  "default" | "secondary" | "outline"
+> = {
+  ACTIVE: "default",
+  DRAFT: "secondary",
+  ARCHIVED: "outline",
+};
+
+export default async function DashboardPage() {
+  const user = await requireUser("/dashboard");
+
+  const events = await prisma.event.findMany({
+    where: {
+      OR: [{ userId: user.id }, { userId: null }],
+    },
+    orderBy: { createdAt: "desc" },
+    include: {
+      _count: {
+        select: {
+          categories: true,
+          participants: true,
+          judges: true,
+          modules: true,
+        },
+      },
+    },
+  });
+
+  return (
+    <main className="min-h-[calc(100vh-4rem)] bg-[#F8F9FA]">
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div className="space-y-1">
+            <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+              Dashboard Panitia
+            </p>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              Halo, {user.name}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {user.organizationName
+                ? `${user.organizationName} · `
+                : ""}
+              Kelola semua event penilaian Anda di satu tempat.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm" className="gap-1.5">
+              <Link href="/onboarding/modules">
+                <Layers className="size-4" />
+                Pilih Modul
+              </Link>
+            </Button>
+            <Button
+              asChild
+              size="sm"
+              className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              <Link href="/events/new">
+                <Plus className="size-4" />
+                Buat Event Baru
+              </Link>
+            </Button>
+          </div>
+        </div>
+
+        {events.length === 0 ? (
+          <Card className="border-dashed bg-white">
+            <CardHeader className="text-center">
+              <CardTitle>Belum ada event</CardTitle>
+              <CardDescription>
+                Pilih modul yang dibutuhkan, lalu buat event pertama Anda.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex justify-center pb-8">
+              <Button asChild className="gap-2 bg-primary hover:bg-primary/90">
+                <Link href="/onboarding/modules">
+                  Pilih Modul &amp; Buat Event
+                  <ArrowRight className="size-4" />
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {events.map((event) => (
+              <Card
+                key={event.id}
+                className="flex flex-col justify-between bg-white transition-shadow duration-200 hover:shadow-md"
+              >
+                <CardHeader className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <CardTitle className="text-base leading-snug">
+                      {event.title}
+                    </CardTitle>
+                    <Badge variant={STATUS_BADGE_VARIANT[event.status]}>
+                      {getEventStatusLabel(event.status)}
+                    </Badge>
+                  </div>
+                  <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                    {event.eventDate ? (
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="size-3" />
+                        {new Intl.DateTimeFormat("id-ID", {
+                          dateStyle: "medium",
+                        }).format(event.eventDate)}
+                      </span>
+                    ) : null}
+                    <span>PIN: {event.judgePin}</span>
+                  </CardDescription>
+                </CardHeader>
+
+                <CardContent className="grid grid-cols-3 gap-2 text-center text-xs">
+                  <div className="rounded-lg bg-[#F8F9FA] p-2">
+                    <p className="font-bold text-foreground">
+                      {event._count.categories}
+                    </p>
+                    <p className="text-muted-foreground">Jenjang</p>
+                  </div>
+                  <div className="rounded-lg bg-[#F8F9FA] p-2">
+                    <p className="font-bold text-foreground">
+                      {event._count.participants}
+                    </p>
+                    <p className="text-muted-foreground">Peserta</p>
+                  </div>
+                  <div className="rounded-lg bg-[#F8F9FA] p-2">
+                    <p className="font-bold text-foreground">
+                      {event._count.judges}
+                    </p>
+                    <p className="text-muted-foreground">Juri</p>
+                  </div>
+                </CardContent>
+
+                <CardFooter className="flex items-center justify-between border-t pt-3">
+                  <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                    {formatRupiah(event.totalPrice)}
+                  </span>
+                  <Button asChild variant="outline" size="sm" className="gap-1">
+                    <Link href={`/events/${event.id}`}>
+                      Kelola
+                      <ArrowRight className="size-3.5" />
+                    </Link>
+                  </Button>
+                </CardFooter>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

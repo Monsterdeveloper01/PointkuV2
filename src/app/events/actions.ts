@@ -1,0 +1,158 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getCurrentUser } from "@/core/auth/session";
+import { calculateCartTotal } from "@/core/cart";
+import {
+  generateJudgePin,
+  validateCreateEventInput,
+} from "@/core/events/validation";
+import type { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
+import { DEFAULT_BRACKET_CONFIG } from "@/modules/bracket";
+import { DEFAULT_LEADERBOARD_CONFIG } from "@/modules/leaderboard";
+import { DEFAULT_EVENT_RUBRIC_CONFIG } from "@/modules/rubric";
+
+export type ActionResult<T extends object = object> =
+  | ({ ok: true } & T)
+  | { ok: false; error: string };
+
+function getDefaultModuleConfig(slug: string): Prisma.InputJsonValue {
+  if (slug === "rubric") {
+    return DEFAULT_EVENT_RUBRIC_CONFIG as unknown as Prisma.InputJsonValue;
+  }
+  if (slug === "leaderboard") {
+    return DEFAULT_LEADERBOARD_CONFIG as unknown as Prisma.InputJsonValue;
+  }
+  if (slug === "bracket") {
+    return DEFAULT_BRACKET_CONFIG as unknown as Prisma.InputJsonValue;
+  }
+  return {};
+}
+
+async function generateUniqueJudgePin(): Promise<string> {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const candidate = generateJudgePin(6);
+    const existing = await prisma.event.findFirst({
+      where: { judgePin: candidate },
+      select: { id: true },
+    });
+    if (!existing) return candidate;
+  }
+  throw new Error("Gagal membuat kode PIN juri unik. Coba lagi.");
+}
+
+export async function createEventAction(input: {
+  title: string;
+  description?: string;
+  eventDate?: string;
+  moduleIds: string[];
+  mode: "draft" | "checkout";
+}): Promise<ActionResult<{ eventId: string }>> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return {
+      ok: false,
+      error: "Sesi login tidak ditemukan. Silakan masuk terlebih dahulu.",
+    };
+  }
+
+  const validated = validateCreateEventInput(input);
+  if (!validated.ok) {
+    return { ok: false, error: validated.error };
+  }
+
+  try {
+    const selectedModules = await prisma.module.findMany({
+      where: {
+        isActive: true,
+        comingSoon: false,
+        OR: [{ id: { in: validated.data.moduleIds } }, { slug: "rubric" }],
+      },
+      select: {
+        id: true,
+        slug: true,
+        price: true,
+      },
+    });
+
+    if (selectedModules.length === 0) {
+      return {
+        ok: false,
+        error: "Modul yang dipilih tidak ditemukan atau tidak aktif.",
+      };
+    }
+
+    const totalPrice = calculateCartTotal(selectedModules);
+    const judgePin = await generateUniqueJudgePin();
+
+    const created = await prisma.event.create({
+      data: {
+        userId: user.id,
+        title: validated.data.title,
+        description: validated.data.description,
+        eventDate: validated.data.eventDate,
+        judgePin,
+        status: validated.data.mode === "checkout" ? "ACTIVE" : "DRAFT",
+        totalPrice,
+        modules: {
+          create: selectedModules.map((mod) => ({
+            moduleId: mod.id,
+            config: getDefaultModuleConfig(mod.slug),
+          })),
+        },
+      },
+      select: { id: true },
+    });
+
+    revalidatePath("/");
+    revalidatePath("/dashboard");
+    return { ok: true, eventId: created.id };
+  } catch (error) {
+    console.error("createEventAction error:", error);
+    return {
+      ok: false,
+      error: "Gagal menyimpan event ke database. Pastikan PostgreSQL sudah siap.",
+    };
+  }
+}
+
+export async function activateEventAction(
+  eventId: string
+): Promise<ActionResult> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return { ok: false, error: "Silakan masuk terlebih dahulu." };
+  }
+
+  const cleanId = eventId.trim();
+  if (!cleanId) {
+    return { ok: false, error: "ID event tidak valid." };
+  }
+
+  try {
+    const updated = await prisma.event.updateMany({
+      where: {
+        id: cleanId,
+        status: "DRAFT",
+        OR: [{ userId: user.id }, { userId: null }],
+      },
+      data: { status: "ACTIVE" },
+    });
+
+    if (updated.count === 0) {
+      return {
+        ok: false,
+        error: "Event tidak ditemukan, bukan milik Anda, atau sudah aktif.",
+      };
+    }
+
+    revalidatePath("/");
+    revalidatePath("/dashboard");
+    revalidatePath(`/events/${cleanId}`);
+    return { ok: true };
+  } catch (error) {
+    console.error("activateEventAction error:", error);
+    return { ok: false, error: "Gagal mengaktifkan event." };
+  }
+}
