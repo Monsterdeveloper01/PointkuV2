@@ -3,14 +3,24 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ClipboardCheck, Plus, Trash2 } from "lucide-react";
+import { ClipboardCheck, GitFork, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   addCategoryAction,
   deleteCategoryAction,
+  updateCategoryAction,
+  updateCategoryFormatAction,
 } from "@/app/events/[id]/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Card,
   CardContent,
@@ -32,6 +42,7 @@ import {
 export interface CategoryListItem {
   id: string;
   name: string;
+  format: "RUBRIC" | "BRACKET";
   participantCount: number;
   rubricItemCount: number;
 }
@@ -41,15 +52,22 @@ const PRESET_CATEGORIES = ["SD", "SMP", "SMA/SMK", "Umum"];
 export function CategoryManager({
   eventId,
   rubricEnabled,
+  bracketEnabled = false,
   categories,
 }: {
   eventId: string;
   rubricEnabled: boolean;
+  bracketEnabled?: boolean;
   categories: CategoryListItem[];
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [name, setName] = useState("");
+  const [format, setFormat] = useState<"RUBRIC" | "BRACKET">("RUBRIC");
+  const [editingCategory, setEditingCategory] =
+    useState<CategoryListItem | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editFormat, setEditFormat] = useState<"RUBRIC" | "BRACKET">("RUBRIC");
   const [deleteTarget, setDeleteTarget] = useState<CategoryListItem | null>(
     null
   );
@@ -66,7 +84,10 @@ export function CategoryManager({
   function addByName(categoryName: string) {
     setMessage(null);
     startTransition(async () => {
-      const result = await addCategoryAction(eventId, { name: categoryName });
+      const result = await addCategoryAction(eventId, {
+        name: categoryName,
+        format: bracketEnabled ? format : "RUBRIC",
+      });
       if (!result.ok) {
         setMessage({ type: "error", text: result.error });
         return;
@@ -80,9 +101,63 @@ export function CategoryManager({
     });
   }
 
+  function handleChangeFormat(
+    category: CategoryListItem,
+    nextFormat: "RUBRIC" | "BRACKET"
+  ) {
+    if (category.format === nextFormat) return;
+    setMessage(null);
+    startTransition(async () => {
+      const result = await updateCategoryFormatAction(
+        eventId,
+        category.id,
+        nextFormat
+      );
+      if (!result.ok) {
+        setMessage({ type: "error", text: result.error });
+        return;
+      }
+      setMessage({
+        type: "success",
+        text: `Format "${category.name}" diubah ke ${nextFormat === "BRACKET" ? "Bracket (Sistem Gugur)" : "Rubrik & Nilai"}.`,
+      });
+      router.refresh();
+    });
+  }
+
   function handleAdd(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     addByName(name);
+  }
+
+  function openEditModal(category: CategoryListItem) {
+    setEditingCategory(category);
+    setEditName(category.name);
+    setEditFormat(category.format);
+    setMessage(null);
+  }
+
+  function handleSaveEdit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editingCategory) return;
+    setMessage(null);
+    startTransition(async () => {
+      const result = await updateCategoryAction(eventId, editingCategory.id, {
+        name: editName,
+        format: bracketEnabled ? editFormat : "RUBRIC",
+      });
+      if (!result.ok) {
+        setMessage({ type: "error", text: result.error });
+        setEditingCategory(null);
+        return;
+      }
+      setEditingCategory(null);
+      setMessage({
+        type: "success",
+        text: `Jenjang "${editName.trim()}" berhasil diperbarui.`,
+      });
+      router.refresh();
+    });
   }
 
   function handleDelete(category: CategoryListItem) {
@@ -138,6 +213,25 @@ export function CategoryManager({
               required
             />
           </div>
+          {bracketEnabled ? (
+            <div className="space-y-1.5 sm:w-52">
+              <Label htmlFor="category-format">Format Lomba</Label>
+              <select
+                id="category-format"
+                value={format}
+                onChange={(e) =>
+                  setFormat(
+                    e.target.value === "BRACKET" ? "BRACKET" : "RUBRIC"
+                  )
+                }
+                disabled={isPending}
+                className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm shadow-xs outline-none"
+              >
+                <option value="RUBRIC">Rubrik &amp; Nilai</option>
+                <option value="BRACKET">Bracket (Sistem Gugur)</option>
+              </select>
+            </div>
+          ) : null}
           <Button type="submit" disabled={isPending} className="gap-1.5">
             <Plus className="size-4" />
             Tambah Jenjang
@@ -187,12 +281,15 @@ export function CategoryManager({
               <TableHeader>
                 <TableRow>
                   <TableHead>Jenjang / Divisi</TableHead>
-                  <TableHead className="w-[120px] text-center">
+                  {bracketEnabled ? (
+                    <TableHead className="w-[210px]">Format Lomba</TableHead>
+                  ) : null}
+                  <TableHead className="w-[100px] text-center">
                     Peserta
                   </TableHead>
                   {rubricEnabled ? (
-                    <TableHead className="w-[170px] text-center">
-                      Sub-Kriteria Rubrik
+                    <TableHead className="w-[150px] text-center">
+                      Sub-Kriteria
                     </TableHead>
                   ) : null}
                   <TableHead className="w-[160px] text-right">Aksi</TableHead>
@@ -202,23 +299,59 @@ export function CategoryManager({
                 {categories.map((cat) => (
                   <TableRow key={cat.id}>
                     <TableCell className="font-medium">{cat.name}</TableCell>
+                    {bracketEnabled ? (
+                      <TableCell>
+                        <select
+                          aria-label={`Format lomba ${cat.name}`}
+                          value={cat.format}
+                          onChange={(e) =>
+                            handleChangeFormat(
+                              cat,
+                              e.target.value === "BRACKET"
+                                ? "BRACKET"
+                                : "RUBRIC"
+                            )
+                          }
+                          disabled={isPending}
+                          className="flex h-8 w-full rounded-md border border-input bg-background px-2 text-xs font-medium shadow-xs outline-none"
+                        >
+                          <option value="RUBRIC">Rubrik &amp; Nilai</option>
+                          <option value="BRACKET">
+                            Bracket (Sistem Gugur)
+                          </option>
+                        </select>
+                      </TableCell>
+                    ) : null}
                     <TableCell className="text-center">
                       <Badge variant="outline">{cat.participantCount}</Badge>
                     </TableCell>
                     {rubricEnabled ? (
                       <TableCell className="text-center">
-                        <Badge
-                          variant={
-                            cat.rubricItemCount > 0 ? "secondary" : "outline"
-                          }
-                        >
-                          {cat.rubricItemCount} item
-                        </Badge>
+                        {cat.format === "BRACKET" ? (
+                          <span className="text-xs text-muted-foreground">
+                            — (Bracket)
+                          </span>
+                        ) : (
+                          <Badge
+                            variant={
+                              cat.rubricItemCount > 0 ? "secondary" : "outline"
+                            }
+                          >
+                            {cat.rubricItemCount} item
+                          </Badge>
+                        )}
                       </TableCell>
                     ) : null}
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1">
-                        {rubricEnabled ? (
+                        {cat.format === "BRACKET" && bracketEnabled ? (
+                          <Button asChild variant="outline" size="sm" className="gap-1">
+                            <Link href={`/events/${eventId}/bracket?categoryId=${cat.id}`}>
+                              <GitFork className="size-3.5" />
+                              Bracket
+                            </Link>
+                          </Button>
+                        ) : rubricEnabled ? (
                           <Button asChild variant="outline" size="sm" className="gap-1">
                             <Link href={`/events/${eventId}/rubric?categoryId=${cat.id}`}>
                               <ClipboardCheck className="size-3.5" />
@@ -226,6 +359,18 @@ export function CategoryManager({
                             </Link>
                           </Button>
                         ) : null}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="text-[#2B468B] hover:bg-[#EEF2FA]"
+                          aria-label={`Edit jenjang ${cat.name}`}
+                          onClick={() => openEditModal(cat)}
+                          disabled={isPending}
+                          title={`Edit ${cat.name}`}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
                         <Button
                           type="button"
                           variant="ghost"
@@ -251,6 +396,101 @@ export function CategoryManager({
           </div>
         )}
       </CardContent>
+
+      <Dialog
+        open={Boolean(editingCategory)}
+        onOpenChange={(open) => {
+          if (!open) setEditingCategory(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Jenjang / Divisi</DialogTitle>
+            <DialogDescription>
+              Ubah nama jenjang atau pilih apakah memakai penilaian Rubrikasi
+              atau Bagan &amp; Bracket.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveEdit} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-cat-name">Nama Jenjang / Divisi</Label>
+              <Input
+                id="edit-cat-name"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                disabled={isPending}
+                required
+              />
+            </div>
+
+            {bracketEnabled ? (
+              <div className="space-y-2">
+                <Label>Format Lomba</Label>
+                <div className="grid gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditFormat("RUBRIC")}
+                    className={
+                      editFormat === "RUBRIC"
+                        ? "flex items-start gap-3 rounded-lg border-2 border-[#2B468B] bg-[#EEF2FA]/60 p-3 text-left"
+                        : "flex items-start gap-3 rounded-lg border bg-white p-3 text-left hover:bg-muted/40"
+                    }
+                  >
+                    <ClipboardCheck className="mt-0.5 size-4 shrink-0 text-[#2B468B]" />
+                    <div>
+                      <p className="text-sm font-semibold text-[#2B2F36]">
+                        Rubrik &amp; Nilai (Rubrikasi)
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Penilaian kriteria/sub-kriteria oleh juri, penalti, dan
+                        peringkat otomatis.
+                      </p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditFormat("BRACKET")}
+                    className={
+                      editFormat === "BRACKET"
+                        ? "flex items-start gap-3 rounded-lg border-2 border-[#2B468B] bg-[#EEF2FA]/60 p-3 text-left"
+                        : "flex items-start gap-3 rounded-lg border bg-white p-3 text-left hover:bg-muted/40"
+                    }
+                  >
+                    <GitFork className="mt-0.5 size-4 shrink-0 text-[#2B468B]" />
+                    <div>
+                      <p className="text-sm font-semibold text-[#2B2F36]">
+                        Bracket (Sistem Gugur)
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Laga duel Tim A vs Tim B. Tidak perlu mengisi kriteria
+                        rubrik.
+                      </p>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setEditingCategory(null)}
+                disabled={isPending}
+              >
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                disabled={isPending}
+                className="bg-[#2B468B] text-white hover:bg-[#233A73]"
+              >
+                Simpan Perubahan
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={deleteTarget !== null}

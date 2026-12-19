@@ -7,6 +7,7 @@ import {
   validateJudgeInput,
   validateParticipantInput,
 } from "@/core/events/validation";
+import { parseCriteriaAssignments } from "@/core/judge-auth";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { buildLeaderboardConfig } from "@/modules/leaderboard/visibility";
@@ -28,7 +29,12 @@ async function assertEventOwner(eventId: string): Promise<boolean> {
 
 function revalidateEventPaths(eventId: string) {
   revalidatePath(`/events/${eventId}`);
+  revalidatePath(`/events/${eventId}/categories`);
   revalidatePath(`/events/${eventId}/rubric`);
+  revalidatePath(`/events/${eventId}/penalties`);
+  revalidatePath(`/events/${eventId}/bracket`);
+  revalidatePath(`/events/${eventId}/awards`);
+  revalidatePath(`/events/${eventId}/reports`);
   revalidatePath(`/events/${eventId}/leaderboard`);
   revalidatePath("/leaderboard");
   revalidatePath("/juri");
@@ -40,7 +46,7 @@ function revalidateEventPaths(eventId: string) {
 
 export async function addCategoryAction(
   eventId: string,
-  input: { name: string }
+  input: { name: string; format?: string }
 ): Promise<ActionResult<{ categoryId: string }>> {
   const cleanEventId = eventId.trim();
   if (!cleanEventId) {
@@ -52,6 +58,8 @@ export async function addCategoryAction(
     return { ok: false, error: validated.error };
   }
 
+  const format = input.format === "BRACKET" ? "BRACKET" : "RUBRIC";
+
   try {
     if (!(await assertEventOwner(cleanEventId))) {
       return { ok: false, error: "Akses ditolak atau event tidak ditemukan." };
@@ -61,6 +69,7 @@ export async function addCategoryAction(
       data: {
         eventId: cleanEventId,
         name: validated.data.name,
+        format,
       },
       select: { id: true },
     });
@@ -79,6 +88,95 @@ export async function addCategoryAction(
     }
     console.error("addCategoryAction error:", error);
     return { ok: false, error: "Gagal menambahkan jenjang." };
+  }
+}
+
+export async function updateCategoryFormatAction(
+  eventId: string,
+  categoryId: string,
+  format: string
+): Promise<ActionResult> {
+  const cleanEventId = eventId.trim();
+  const cleanCategoryId = categoryId.trim();
+  const cleanFormat = format === "BRACKET" ? "BRACKET" : "RUBRIC";
+
+  if (!cleanEventId || !cleanCategoryId) {
+    return { ok: false, error: "Parameter jenjang tidak valid." };
+  }
+
+  try {
+    if (!(await assertEventOwner(cleanEventId))) {
+      return { ok: false, error: "Akses ditolak atau event tidak ditemukan." };
+    }
+
+    const updated = await prisma.category.updateMany({
+      where: { id: cleanCategoryId, eventId: cleanEventId },
+      data: { format: cleanFormat },
+    });
+
+    if (updated.count === 0) {
+      return { ok: false, error: "Jenjang tidak ditemukan." };
+    }
+
+    revalidateEventPaths(cleanEventId);
+    return { ok: true };
+  } catch (error) {
+    console.error("updateCategoryFormatAction error:", error);
+    return { ok: false, error: "Gagal mengubah format lomba jenjang." };
+  }
+}
+
+export async function updateCategoryAction(
+  eventId: string,
+  categoryId: string,
+  input: { name: string; format?: string }
+): Promise<ActionResult> {
+  const cleanEventId = eventId.trim();
+  const cleanCategoryId = categoryId.trim();
+  if (!cleanEventId || !cleanCategoryId) {
+    return { ok: false, error: "Parameter jenjang tidak valid." };
+  }
+
+  const validated = validateCategoryInput(input);
+  if (!validated.ok) return validated;
+
+  const format = input.format === "BRACKET" ? "BRACKET" : "RUBRIC";
+
+  try {
+    if (!(await assertEventOwner(cleanEventId))) {
+      return { ok: false, error: "Akses ditolak atau event tidak ditemukan." };
+    }
+
+    const existing = await prisma.category.findFirst({
+      where: { id: cleanCategoryId, eventId: cleanEventId },
+      select: { id: true },
+    });
+    if (!existing) {
+      return { ok: false, error: "Jenjang tidak ditemukan." };
+    }
+
+    await prisma.category.update({
+      where: { id: cleanCategoryId },
+      data: {
+        name: validated.data.name,
+        format,
+      },
+    });
+
+    revalidateEventPaths(cleanEventId);
+    return { ok: true };
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return {
+        ok: false,
+        error: `Jenjang "${validated.data.name}" sudah ada pada event ini.`,
+      };
+    }
+    console.error("updateCategoryAction error:", error);
+    return { ok: false, error: "Gagal memperbarui jenjang." };
   }
 }
 
@@ -176,7 +274,13 @@ export async function deleteCategoryAction(
 
 export async function addJudgeAction(
   eventId: string,
-  input: { name: string; categoryIds: string[] }
+  input: {
+    name: string;
+    categoryIds: string[];
+    criteriaAssignments?: Record<string, string[]>;
+    canManagePenalty?: boolean;
+    canManageBracket?: boolean;
+  }
 ): Promise<ActionResult<{ judgeId: string }>> {
   const cleanEventId = eventId.trim();
   if (!cleanEventId) {
@@ -187,6 +291,8 @@ export async function addJudgeAction(
   if (!validated.ok) {
     return { ok: false, error: validated.error };
   }
+
+  const cleanedAssignments = parseCriteriaAssignments(input.criteriaAssignments);
 
   try {
     if (!(await assertEventOwner(cleanEventId))) {
@@ -214,6 +320,12 @@ export async function addJudgeAction(
         eventId: cleanEventId,
         name: validated.data.name,
         categoryIds: validated.data.categoryIds,
+        canManagePenalty: Boolean(input.canManagePenalty),
+        canManageBracket: Boolean(input.canManageBracket),
+        criteriaAssignments:
+          Object.keys(cleanedAssignments).length > 0
+            ? (cleanedAssignments as unknown as Prisma.InputJsonValue)
+            : Prisma.DbNull,
       },
       select: { id: true },
     });
@@ -238,7 +350,10 @@ export async function addJudgeAction(
 export async function updateJudgeCategoriesAction(
   eventId: string,
   judgeId: string,
-  categoryIds: string[]
+  categoryIds: string[],
+  criteriaAssignments?: Record<string, string[]>,
+  canManagePenalty?: boolean,
+  canManageBracket?: boolean
 ): Promise<ActionResult> {
   const cleanEventId = eventId.trim();
   const cleanJudgeId = judgeId.trim();
@@ -249,6 +364,7 @@ export async function updateJudgeCategoriesAction(
   const uniqueIds = Array.from(
     new Set(categoryIds.map((id) => id.trim()).filter(Boolean))
   );
+  const cleanedAssignments = parseCriteriaAssignments(criteriaAssignments);
 
   try {
     if (!(await assertEventOwner(cleanEventId))) {
@@ -270,7 +386,19 @@ export async function updateJudgeCategoriesAction(
 
     const updated = await prisma.judge.updateMany({
       where: { id: cleanJudgeId, eventId: cleanEventId },
-      data: { categoryIds: uniqueIds },
+      data: {
+        categoryIds: uniqueIds,
+        ...(typeof canManagePenalty === "boolean"
+          ? { canManagePenalty }
+          : {}),
+        ...(typeof canManageBracket === "boolean"
+          ? { canManageBracket }
+          : {}),
+        criteriaAssignments:
+          Object.keys(cleanedAssignments).length > 0
+            ? (cleanedAssignments as unknown as Prisma.InputJsonValue)
+            : Prisma.DbNull,
+      },
     });
 
     if (updated.count === 0) {

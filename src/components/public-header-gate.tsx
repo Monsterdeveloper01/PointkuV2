@@ -4,9 +4,13 @@ import { usePathname } from "next/navigation";
 
 const PUBLIC_EVENT_SUBROUTES = ["/leaderboard", "/bracket/view"];
 
-/** Hides the public top navbar on authenticated panitia sidebar routes. */
+/** Hides the public top navbar on panitia sidebar routes and dedicated judge portal routes. */
 export function PublicHeaderGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  if (pathname === "/juri" || pathname.startsWith("/juri/")) {
+    return null;
+  }
+
   const isEventDetail = /^\/events\/(?!new(?:\/|$))[^/]+/.test(pathname);
   const isPublicLeaderboard =
     isEventDetail &&

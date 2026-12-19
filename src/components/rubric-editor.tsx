@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Plus, Save, Trash2 } from "lucide-react";
+import { Check, Clock, Copy, Loader2, Plus, Save, Trash2 } from "lucide-react";
 import {
   copyAllRubricToCategoriesAction,
   saveCategoryRubricAction,
@@ -147,6 +147,209 @@ function parseValuesText(text: string): number[] {
     .map((part) => Number(part));
 }
 
+function getDuplicateTierValues(tiers: EditableTier[]): Set<number> {
+  const seen = new Set<number>();
+  const duplicates = new Set<number>();
+  for (const tier of tiers) {
+    const local = parseValuesText(tier.valuesText);
+    for (const num of local) {
+      if (!Number.isFinite(num)) continue;
+      if (seen.has(num)) {
+        duplicates.add(num);
+      } else {
+        seen.add(num);
+      }
+    }
+  }
+  return duplicates;
+}
+
+function suggestNextTierValues(tiers: EditableTier[]): string {
+  const usedNumbers: number[] = [];
+  let lastCount = 3;
+
+  for (const tier of tiers) {
+    const nums = parseValuesText(tier.valuesText).filter(
+      (n) => Number.isFinite(n) && n >= 0
+    );
+    if (nums.length > 0) {
+      usedNumbers.push(...nums);
+      lastCount = nums.length;
+    }
+  }
+
+  const groupSize = Math.min(Math.max(lastCount, 1), 5);
+  if (usedNumbers.length === 0) {
+    return Array.from({ length: groupSize }, (_, i) => i + 1).join(", ");
+  }
+
+  const maxUsed = Math.max(...usedNumbers);
+  const start = Math.floor(maxUsed) + 1;
+  const usedSet = new Set(usedNumbers);
+  const next: number[] = [];
+  let candidate = start;
+
+  while (next.length < groupSize) {
+    if (!usedSet.has(candidate)) {
+      next.push(candidate);
+    }
+    candidate += 1;
+  }
+
+  return next.join(", ");
+}
+
+function createItemFromTemplate(
+  template?: EditableSubCriterion
+): EditableSubCriterion {
+  if (!template) return createEmptyItem();
+
+  return {
+    id: makeUid("sub"),
+    label: "",
+    description: "",
+    weight: template.weight,
+    scoringType: template.scoringType,
+    minScore: template.minScore,
+    maxScore: template.maxScore,
+    tiers:
+      template.tiers.length > 0
+        ? template.tiers.map((t) => ({
+            id: makeUid("tier"),
+            label: t.label,
+            valuesText: t.valuesText,
+          }))
+        : defaultTiersEditable(),
+  };
+}
+
+function getLastTemplateItem(
+  sections: EditableSection[],
+  preferredSecIdx?: number
+): EditableSubCriterion | undefined {
+  if (preferredSecIdx !== undefined) {
+    const sec = sections[preferredSecIdx];
+    if (sec && sec.items.length > 0) {
+      return sec.items[sec.items.length - 1];
+    }
+  }
+  for (let i = sections.length - 1; i >= 0; i--) {
+    const items = sections[i]?.items;
+    if (items && items.length > 0) {
+      return items[items.length - 1];
+    }
+  }
+  return undefined;
+}
+
+function buildRubricPayload(
+  weightMode: WeightMode,
+  sections: EditableSection[]
+) {
+  return {
+    weightMode,
+    sections: sections.map((sec) => ({
+      id: sec.id,
+      title: sec.title,
+      description: sec.description,
+      items: sec.items.map((item) =>
+        item.scoringType === "TIERED"
+          ? {
+              id: item.id,
+              label: item.label,
+              description: item.description,
+              weight: Number(item.weight),
+              scoringType: "TIERED" as const,
+              tiers: item.tiers.map((t) => ({
+                id: t.id,
+                label: t.label,
+                values: parseValuesText(t.valuesText),
+              })),
+            }
+          : {
+              id: item.id,
+              label: item.label,
+              description: item.description,
+              weight: Number(item.weight),
+              scoringType: "RANGE" as const,
+              minScore: Number(item.minScore),
+              maxScore: Number(item.maxScore),
+            }
+      ),
+    })),
+  };
+}
+
+function getAutoSaveBlocker(
+  weightMode: WeightMode,
+  sections: EditableSection[],
+  totalWeight: number
+): string | null {
+  if (sections.length === 0) {
+    return "Minimal harus ada 1 kriteria utama.";
+  }
+
+  for (let sIdx = 0; sIdx < sections.length; sIdx++) {
+    const sec = sections[sIdx];
+    if (!sec.title.trim()) {
+      return `Isi judul Kriteria Utama #${sIdx + 1} terlebih dahulu.`;
+    }
+    if (sec.items.length === 0) {
+      return `Tambahkan minimal 1 sub-kriteria pada "${sec.title}".`;
+    }
+
+    for (let iIdx = 0; iIdx < sec.items.length; iIdx++) {
+      const item = sec.items[iIdx];
+      if (!item.label.trim()) {
+        return `Isi nama Sub-Kriteria #${iIdx + 1} di "${sec.title}".`;
+      }
+      const weightNum = Number(item.weight);
+      if (!Number.isFinite(weightNum) || weightNum <= 0) {
+        return `Bobot/pengali "${item.label}" harus lebih dari 0.`;
+      }
+
+      if (item.scoringType === "TIERED") {
+        if (item.tiers.length === 0) {
+          return `Tambahkan minimal 1 predikat pada "${item.label}".`;
+        }
+        for (const tier of item.tiers) {
+          if (!tier.label.trim()) {
+            return `Isi nama predikat pada "${item.label}".`;
+          }
+          const nums = parseValuesText(tier.valuesText);
+          if (nums.length === 0 || nums.some((n) => !Number.isFinite(n) || n < 0)) {
+            return `Isi angka predikat "${tier.label}" dengan benar.`;
+          }
+        }
+        const dups = getDuplicateTierValues(item.tiers);
+        if (dups.size > 0) {
+          return `Ada angka duplikat (${Array.from(dups).join(", ")}) pada "${item.label}".`;
+        }
+      } else {
+        const minNum = Number(item.minScore);
+        const maxNum = Number(item.maxScore);
+        if (!Number.isFinite(minNum) || !Number.isFinite(maxNum) || maxNum <= minNum) {
+          return `Rentang nilai min–max pada "${item.label}" belum valid.`;
+        }
+      }
+    }
+  }
+
+  if (weightMode === "PERCENTAGE" && Math.abs(totalWeight - 100) >= 0.001) {
+    return `Total bobot persen ${totalWeight}% (harus 100%).`;
+  }
+
+  return null;
+}
+
+function formatTimeHHMMSS(date: Date): string {
+  return date.toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
 export function RubricEditor({
   eventId,
   categories,
@@ -178,6 +381,22 @@ export function RubricEditor({
 
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [targetCatIds, setTargetCatIds] = useState<string[]>([]);
+
+  const serializedPayload = useMemo(
+    () => buildRubricPayload(weightMode, sections),
+    [weightMode, sections]
+  );
+  const serializedKey = useMemo(
+    () => JSON.stringify(serializedPayload),
+    [serializedPayload]
+  );
+
+  const lastSavedKeyRef = useRef<string>(serializedKey);
+  const saveRequestIdRef = useRef(0);
+  const [autoSaveState, setAutoSaveState] = useState<{
+    status: "idle" | "dirty" | "saving" | "saved" | "waiting" | "error";
+    text: string;
+  }>({ status: "idle", text: "Auto-save aktif" });
 
   function serializeEditableItem(item: EditableSubCriterion) {
     return item.scoringType === "TIERED"
@@ -263,6 +482,70 @@ export function RubricEditor({
   const isPercentageValid =
     weightMode !== "PERCENTAGE" || Math.abs(totalWeight - 100) < 0.001;
 
+  // Debounced auto-save when rubric changes and passes basic validation
+  useEffect(() => {
+    if (serializedKey === lastSavedKeyRef.current) return;
+
+    const blocker = getAutoSaveBlocker(weightMode, sections, totalWeight);
+    if (blocker) {
+      const waitTimer = window.setTimeout(() => {
+        setAutoSaveState({ status: "waiting", text: blocker });
+      }, 250);
+      return () => window.clearTimeout(waitTimer);
+    }
+
+    const dirtyTimer = window.setTimeout(() => {
+      setAutoSaveState({
+        status: "dirty",
+        text: "Perubahan belum disimpan...",
+      });
+    }, 0);
+
+    const saveTimer = window.setTimeout(async () => {
+      const reqId = ++saveRequestIdRef.current;
+      const targetKey = serializedKey;
+      setAutoSaveState({
+        status: "saving",
+        text: "Menyimpan otomatis...",
+      });
+
+      const result = await saveCategoryRubricAction(
+        eventId,
+        activeCategoryId,
+        serializedPayload
+      );
+
+      if (reqId !== saveRequestIdRef.current) return;
+
+      if (!result.ok) {
+        setAutoSaveState({
+          status: "error",
+          text: `Gagal auto-save: ${result.error}`,
+        });
+        return;
+      }
+
+      lastSavedKeyRef.current = targetKey;
+      setAutoSaveState({
+        status: "saved",
+        text: `Tersimpan otomatis pukul ${formatTimeHHMMSS(new Date())}`,
+      });
+    }, 1200);
+
+    return () => {
+      window.clearTimeout(dirtyTimer);
+      window.clearTimeout(saveTimer);
+    };
+  }, [
+    serializedKey,
+    serializedPayload,
+    weightMode,
+    sections,
+    totalWeight,
+    eventId,
+    activeCategoryId,
+  ]);
+
   function handleCopyFromCategory() {
     const sourceConfig = allConfigs[copySourceId];
     if (!sourceConfig || sourceConfig.sections.length === 0) return;
@@ -295,7 +578,18 @@ export function RubricEditor({
   }
 
   function addSection() {
-    setSections((prev) => [...prev, createEmptySection()]);
+    setSections((prev) => {
+      const template = getLastTemplateItem(prev);
+      return [
+        ...prev,
+        {
+          id: makeUid("sec"),
+          title: "",
+          description: "",
+          items: [createItemFromTemplate(template)],
+        },
+      ];
+    });
   }
 
   function removeSection(secIdx: number) {
@@ -303,11 +597,14 @@ export function RubricEditor({
   }
 
   function addItem(secIdx: number) {
-    setSections((prev) =>
-      prev.map((sec, i) =>
-        i === secIdx ? { ...sec, items: [...sec.items, createEmptyItem()] } : sec
-      )
-    );
+    setSections((prev) => {
+      const template = getLastTemplateItem(prev, secIdx);
+      return prev.map((sec, i) =>
+        i === secIdx
+          ? { ...sec, items: [...sec.items, createItemFromTemplate(template)] }
+          : sec
+      );
+    });
   }
 
   function removeItem(secIdx: number, itemIdx: number) {
@@ -351,7 +648,11 @@ export function RubricEditor({
                       ...item,
                       tiers: [
                         ...item.tiers,
-                        { id: makeUid("tier"), label: "", valuesText: "" },
+                        {
+                          id: makeUid("tier"),
+                          label: "",
+                          valuesText: suggestNextTierValues(item.tiers),
+                        },
                       ],
                     }
                   : item
@@ -414,49 +715,28 @@ export function RubricEditor({
     setMessage(null);
 
     startTransition(async () => {
-      const payload = {
-        weightMode,
-        sections: sections.map((sec) => ({
-          id: sec.id,
-          title: sec.title,
-          description: sec.description,
-          items: sec.items.map((item) =>
-            item.scoringType === "TIERED"
-              ? {
-                  id: item.id,
-                  label: item.label,
-                  description: item.description,
-                  weight: Number(item.weight),
-                  scoringType: "TIERED" as const,
-                  tiers: item.tiers.map((t) => ({
-                    id: t.id,
-                    label: t.label,
-                    values: parseValuesText(t.valuesText),
-                  })),
-                }
-              : {
-                  id: item.id,
-                  label: item.label,
-                  description: item.description,
-                  weight: Number(item.weight),
-                  scoringType: "RANGE" as const,
-                  minScore: Number(item.minScore),
-                  maxScore: Number(item.maxScore),
-                }
-          ),
-        })),
-      };
-
+      const targetKey = serializedKey;
+      const reqId = ++saveRequestIdRef.current;
       const result = await saveCategoryRubricAction(
         eventId,
         activeCategoryId,
-        payload
+        serializedPayload
       );
+      if (reqId !== saveRequestIdRef.current) return;
       if (!result.ok) {
         setMessage({ type: "error", text: result.error });
+        setAutoSaveState({
+          status: "error",
+          text: `Gagal simpan: ${result.error}`,
+        });
         return;
       }
 
+      lastSavedKeyRef.current = targetKey;
+      setAutoSaveState({
+        status: "saved",
+        text: `Tersimpan pukul ${formatTimeHHMMSS(new Date())}`,
+      });
       setMessage({
         type: "success",
         text: `Rubrik untuk jenjang "${activeCategory?.name ?? ""}" berhasil disimpan.`,
@@ -538,9 +818,44 @@ export function RubricEditor({
         <Card className="overflow-hidden">
           <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
-              <CardTitle className="text-base">
-                Mode Perhitungan — {activeCategory?.name}
-              </CardTitle>
+              <div className="flex flex-wrap items-center gap-2">
+                <CardTitle className="text-base">
+                  Mode Perhitungan — {activeCategory?.name}
+                </CardTitle>
+                <Badge
+                  variant="outline"
+                  className={
+                    autoSaveState.status === "saving"
+                      ? "gap-1 border-[#2B468B]/40 bg-[#EEF2FA] text-[10px] text-[#2B468B]"
+                      : autoSaveState.status === "saved"
+                        ? "gap-1 border-emerald-200 bg-emerald-50 text-[10px] text-emerald-700"
+                        : autoSaveState.status === "waiting"
+                          ? "gap-1 border-amber-200 bg-amber-50 text-[10px] text-amber-700"
+                          : autoSaveState.status === "error"
+                            ? "gap-1 border-destructive/40 bg-destructive/10 text-[10px] text-destructive"
+                            : "gap-1 text-[10px] text-muted-foreground"
+                  }
+                >
+                  {autoSaveState.status === "saving" ? (
+                    <Loader2 className="size-3 animate-spin" />
+                  ) : autoSaveState.status === "saved" ? (
+                    <Check className="size-3" />
+                  ) : autoSaveState.status === "waiting" ? (
+                    <Clock className="size-3" />
+                  ) : null}
+                  {autoSaveState.status === "idle"
+                    ? "Auto-save aktif"
+                    : autoSaveState.status === "dirty"
+                      ? "Menunggu simpan..."
+                      : autoSaveState.status === "saving"
+                        ? "Menyimpan..."
+                        : autoSaveState.status === "saved"
+                          ? "Tersimpan otomatis"
+                          : autoSaveState.status === "waiting"
+                            ? "Menunggu lengkap"
+                            : "Gagal auto-save"}
+                </Badge>
+              </div>
               <CardDescription>
                 Pilih pengali nilai (umum untuk LKBB/Paskibra) atau bobot
                 persen (total wajib 100%).
@@ -792,66 +1107,96 @@ export function RubricEditor({
                       </div>
                     </div>
                   ) : (
-                    <div className="space-y-2 rounded-md bg-muted/40 p-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-muted-foreground">
-                          Grup Predikat &amp; Pilihan Angka (pisahkan dengan koma)
-                        </span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 gap-1 px-2 text-xs"
-                          onClick={() => addTier(secIdx, itemIdx)}
-                          disabled={isPending}
-                        >
-                          <Plus className="size-3" />
-                          Predikat
-                        </Button>
-                      </div>
+                    (() => {
+                      const duplicateValues = getDuplicateTierValues(item.tiers);
+                      return (
+                        <div className="space-y-2 rounded-md bg-muted/40 p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-muted-foreground">
+                              Grup Predikat &amp; Pilihan Angka (pisahkan dengan koma)
+                            </span>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 gap-1 px-2 text-xs"
+                              onClick={() => addTier(secIdx, itemIdx)}
+                              disabled={isPending}
+                            >
+                              <Plus className="size-3" />
+                              Predikat
+                            </Button>
+                          </div>
 
-                      {item.tiers.map((tier, tierIdx) => (
-                        <div
-                          key={tier.id}
-                          className="grid gap-2 sm:grid-cols-[180px_1fr_auto] sm:items-center"
-                        >
-                          <Input
-                            placeholder="CUKUP / BAIK / SANGAT BAIK"
-                            value={tier.label}
-                            onChange={(e) =>
-                              updateTier(secIdx, itemIdx, tierIdx, {
-                                label: e.target.value,
-                              })
-                            }
-                            disabled={isPending}
-                            required
-                          />
-                          <Input
-                            placeholder="Contoh: 1, 2, 3"
-                            className="font-mono text-sm"
-                            value={tier.valuesText}
-                            onChange={(e) =>
-                              updateTier(secIdx, itemIdx, tierIdx, {
-                                valuesText: e.target.value,
-                              })
-                            }
-                            disabled={isPending}
-                            required
-                          />
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            aria-label="Hapus predikat"
-                            onClick={() => removeTier(secIdx, itemIdx, tierIdx)}
-                            disabled={isPending || item.tiers.length <= 1}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </Button>
+                          {item.tiers.map((tier, tierIdx) => {
+                            const hasDup = parseValuesText(tier.valuesText).some(
+                              (n) => duplicateValues.has(n)
+                            );
+                            return (
+                              <div
+                                key={tier.id}
+                                className="grid gap-2 sm:grid-cols-[180px_1fr_auto] sm:items-center"
+                              >
+                                <Input
+                                  placeholder="CUKUP / BAIK / SANGAT BAIK"
+                                  value={tier.label}
+                                  onChange={(e) =>
+                                    updateTier(secIdx, itemIdx, tierIdx, {
+                                      label: e.target.value,
+                                    })
+                                  }
+                                  disabled={isPending}
+                                  required
+                                />
+                                <Input
+                                  placeholder="Contoh: 1, 2, 3"
+                                  className={`font-mono text-sm ${
+                                    hasDup
+                                      ? "border-destructive focus-visible:ring-destructive"
+                                      : ""
+                                  }`}
+                                  value={tier.valuesText}
+                                  onChange={(e) =>
+                                    updateTier(secIdx, itemIdx, tierIdx, {
+                                      valuesText: e.target.value,
+                                    })
+                                  }
+                                  disabled={isPending}
+                                  required
+                                />
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                  aria-label="Hapus predikat"
+                                  onClick={() =>
+                                    removeTier(secIdx, itemIdx, tierIdx)
+                                  }
+                                  disabled={isPending || item.tiers.length <= 1}
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </Button>
+                              </div>
+                            );
+                          })}
+
+                          {duplicateValues.size > 0 ? (
+                            <p className="text-xs font-medium text-destructive">
+                              Angka duplikat terdeteksi:{" "}
+                              {Array.from(duplicateValues).join(", ")}. Setiap
+                              angka hanya boleh ada di satu predikat.
+                            </p>
+                          ) : (
+                            <p className="text-[11px] text-muted-foreground">
+                              Menambah sub-kriteria baru otomatis menyalin grup
+                              predikat di atas. Menambah predikat baru otomatis
+                              melanjutkan angka tanpa duplikat.
+                            </p>
+                          )}
                         </div>
-                      ))}
-                    </div>
+                      );
+                    })()
                   )}
                 </div>
               ))}
@@ -886,31 +1231,58 @@ export function RubricEditor({
 
         <Card>
           <CardFooter className="flex flex-col items-stretch justify-between gap-3 pt-6 sm:flex-row sm:items-center">
-            <div className="text-sm">
+            <div className="space-y-1 text-sm">
+              <div className="flex items-center gap-1.5 text-xs font-medium">
+                {autoSaveState.status === "saving" ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin text-[#2B468B]" />
+                    <span className="text-[#2B468B]">{autoSaveState.text}</span>
+                  </>
+                ) : autoSaveState.status === "saved" ? (
+                  <>
+                    <Check className="size-3.5 text-emerald-600" />
+                    <span className="text-emerald-700 dark:text-emerald-400">
+                      {autoSaveState.text}
+                    </span>
+                  </>
+                ) : autoSaveState.status === "waiting" ? (
+                  <>
+                    <Clock className="size-3.5 text-amber-600" />
+                    <span className="text-amber-700 dark:text-amber-400">
+                      Auto-save menunggu: {autoSaveState.text}
+                    </span>
+                  </>
+                ) : autoSaveState.status === "error" ? (
+                  <span className="text-destructive">{autoSaveState.text}</span>
+                ) : autoSaveState.status === "dirty" ? (
+                  <span className="text-muted-foreground">
+                    {autoSaveState.text}
+                  </span>
+                ) : (
+                  <>
+                    <Check className="size-3.5 text-muted-foreground" />
+                    <span className="text-muted-foreground">
+                      {autoSaveState.text} untuk jenjang{" "}
+                      <strong className="text-foreground">
+                        {activeCategory?.name}
+                      </strong>
+                    </span>
+                  </>
+                )}
+              </div>
+
               {message ? (
                 <p
                   role={message.type === "error" ? "alert" : "status"}
                   className={
                     message.type === "error"
-                      ? "text-destructive"
-                      : "text-emerald-700 dark:text-emerald-400"
+                      ? "text-xs text-destructive"
+                      : "text-xs text-emerald-700 dark:text-emerald-400"
                   }
                 >
                   {message.text}
                 </p>
-              ) : !isPercentageValid ? (
-                <p className="text-destructive">
-                  Total bobot persen saat ini {totalWeight}%. Harus tepat 100%.
-                </p>
-              ) : (
-                <p className="text-muted-foreground">
-                  Menyimpan ke jenjang{" "}
-                  <strong className="text-foreground">
-                    {activeCategory?.name}
-                  </strong>
-                  .
-                </p>
-              )}
+              ) : null}
             </div>
 
             <Button

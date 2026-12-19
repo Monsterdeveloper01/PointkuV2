@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/core/auth/session";
 import { prisma } from "@/lib/prisma";
-import { aggregateLeaderboard } from "@/modules/leaderboard/aggregate";
+import { computeAwardsForCategory } from "@/modules/leaderboard/awards";
+import { aggregateLeaderboardByCriteria } from "@/modules/leaderboard/criteria-aggregate";
 import {
   buildBracketRecapCsv,
   buildRubricRecapCsv,
@@ -70,7 +71,7 @@ export async function GET(
     );
   }
 
-  const [participants, matches, scores] = await Promise.all([
+  const [participants, matches, scores, penaltyLogs, awardRules] = await Promise.all([
     prisma.participant.findMany({
       where: { eventId: event.id, categoryId: category.id },
       orderBy: [{ code: "asc" }, { createdAt: "asc" }],
@@ -105,6 +106,25 @@ export async function GET(
         createdAt: true,
       },
     }),
+    prisma.penaltyLog.findMany({
+      where: { eventId: event.id, categoryId: category.id },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        participantId: true,
+        label: true,
+        pointsPerUnit: true,
+        qty: true,
+        totalDeduction: true,
+        note: true,
+        recordedBy: true,
+        createdAt: true,
+      },
+    }),
+    prisma.awardRule.findMany({
+      where: { eventId: event.id, categoryId: category.id },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    }),
   ]);
 
   const useBracket =
@@ -118,15 +138,31 @@ export async function GET(
     csvContent = buildBracketRecapCsv({ matches, participants });
     filenameSuffix = "bracket";
   } else {
-    const leaderboardRows = aggregateLeaderboard(participants, scores);
     const rubricConfig = getCategoryRubricConfig(
       event.modules[0]?.config,
       category.id
     );
+    const leaderboardRows = aggregateLeaderboardByCriteria(
+      participants,
+      scores,
+      rubricConfig
+    );
+    const computedAwards =
+      awardRules.length > 0
+        ? computeAwardsForCategory({
+            rules: awardRules,
+            participants,
+            scores,
+            penaltyLogs,
+            rubricConfig,
+          })
+        : [];
     csvContent = buildRubricRecapCsv({
       leaderboardRows,
       rubricConfig,
       rawScores: scores,
+      penaltyLogs,
+      computedAwards,
     });
     filenameSuffix = "rubrik";
   }

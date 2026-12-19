@@ -10,7 +10,18 @@ if (!connectionString) {
   );
 }
 
-const adapter = new PrismaPg({ connectionString });
+const schema = (() => {
+  try {
+    return new URL(connectionString).searchParams.get("schema") ?? undefined;
+  } catch {
+    return undefined;
+  }
+})();
+
+const adapter = new PrismaPg(
+  { connectionString },
+  schema ? { schema } : undefined
+);
 const prisma = new PrismaClient({ adapter });
 
 const initialModules = [

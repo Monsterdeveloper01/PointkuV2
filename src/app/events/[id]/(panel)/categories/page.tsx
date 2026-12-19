@@ -24,9 +24,8 @@ export default async function EventCategoriesPage({
     },
     include: {
       modules: {
-        where: { module: { slug: "rubric" } },
-        take: 1,
-        select: { config: true },
+        where: { module: { slug: { in: ["rubric", "bracket"] } } },
+        include: { module: { select: { slug: true } } },
       },
       categories: {
         orderBy: { createdAt: "asc" },
@@ -41,7 +40,10 @@ export default async function EventCategoriesPage({
     notFound();
   }
 
-  const rubricModule = event.modules[0];
+  const rubricModule = event.modules.find((m) => m.module.slug === "rubric");
+  const bracketEnabled = event.modules.some(
+    (m) => m.module.slug === "bracket"
+  );
   const rubricConfig = rubricModule
     ? parseEventRubricConfig(rubricModule.config)
     : null;
@@ -61,9 +63,11 @@ export default async function EventCategoriesPage({
       <CategoryManager
         eventId={event.id}
         rubricEnabled={Boolean(rubricModule)}
+        bracketEnabled={bracketEnabled}
         categories={event.categories.map((c) => ({
           id: c.id,
           name: c.name,
+          format: c.format === "BRACKET" ? "BRACKET" : "RUBRIC",
           participantCount: c._count.participants,
           rubricItemCount: rubricConfig
             ? countCategoryItems(

@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import type { ActionResult } from "@/app/events/actions";
 import {
   canJudgeAccessCategory,
+  canJudgeAccessSection,
   isValidJudgePinFormat,
   sanitizeJudgePin,
 } from "@/core/judge-auth";
@@ -14,6 +15,13 @@ import {
 } from "@/core/judge-auth/session";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import {
+  completeMatchAndAdvance,
+  parseMatchScore as parseSharedMatchScore,
+  saveLiveMatchScore,
+} from "@/modules/bracket/match-update";
+import { calculateCategoryRubricScore } from "@/modules/rubric";
+import { validatePenaltyLogInput } from "@/modules/rubric/penalty";
 import {
   getCategoryRubricConfig,
   validateCategoryJudgeScores,
@@ -170,8 +178,28 @@ export async function submitJudgeScoreAction(input: {
       };
     }
 
+    // Filter rubric to ONLY sections assigned to this judge in this category
+    const allowedSections = configCheck.data.sections.filter((sec) =>
+      canJudgeAccessSection(
+        verified.judge.criteriaAssignments,
+        participant.categoryId,
+        sec.id
+      )
+    );
+    if (allowedSections.length === 0) {
+      return {
+        ok: false,
+        error: "Anda belum memiliki penugasan kriteria pada jenjang ini.",
+      };
+    }
+
+    const filteredConfig = {
+      ...configCheck.data,
+      sections: allowedSections,
+    };
+
     const scoreCheck = validateCategoryJudgeScores(
-      configCheck.data,
+      filteredConfig,
       input.scores,
       input.notes,
       participant.categoryId
@@ -188,15 +216,46 @@ export async function submitJudgeScoreAction(input: {
         judgeName: verified.judge.name,
       },
       orderBy: { createdAt: "desc" },
-      select: { id: true },
+      select: { id: true, scoreData: true },
     });
 
     if (existing) {
+      // Merge newly saved sub-criterion scores with any previously saved sections by this judge
+      const prevData =
+        existing.scoreData && typeof existing.scoreData === "object"
+          ? (existing.scoreData as Record<string, unknown>)
+          : {};
+      const prevScores =
+        prevData.scores && typeof prevData.scores === "object"
+          ? (prevData.scores as Record<string, number>)
+          : {};
+      const mergedScores: Record<string, number> = {
+        ...prevScores,
+        ...scoreCheck.scoreData.scores,
+      };
+      const mergedNotes =
+        scoreCheck.scoreData.notes !== undefined
+          ? scoreCheck.scoreData.notes
+          : typeof prevData.notes === "string"
+            ? prevData.notes
+            : undefined;
+
+      // Recompute judge's stored total using proper rubric weighting (MULTIPLIER / PERCENTAGE)
+      const mergedTotal =
+        Object.keys(mergedScores).length ===
+        Object.keys(scoreCheck.scoreData.scores).length
+          ? scoreCheck.totalScore
+          : calculateCategoryRubricScore(filteredConfig, mergedScores);
+
       await prisma.score.update({
         where: { id: existing.id },
         data: {
-          scoreData: scoreCheck.scoreData as unknown as Prisma.InputJsonValue,
-          totalScore: scoreCheck.totalScore,
+          scoreData: {
+            categoryId: participant.categoryId,
+            scores: mergedScores,
+            ...(mergedNotes ? { notes: mergedNotes } : {}),
+          } as unknown as Prisma.InputJsonValue,
+          totalScore: Math.round(mergedTotal * 100) / 100,
         },
       });
     } else {
@@ -213,6 +272,7 @@ export async function submitJudgeScoreAction(input: {
     }
 
     revalidatePath("/juri");
+    revalidatePath(`/juri/nilai/${participant.id}`);
     revalidatePath(`/events/${verified.event.id}`);
     revalidatePath(`/events/${verified.event.id}/leaderboard`);
     return { ok: true, totalScore: scoreCheck.totalScore };
@@ -225,12 +285,6 @@ export async function submitJudgeScoreAction(input: {
 // ---------------------------------------------------------------------------
 // Bracket / Match Scoring (Wasit / Juri)
 // ---------------------------------------------------------------------------
-
-function parseMatchScore(raw: unknown): number | null {
-  const num = Number(raw);
-  if (!Number.isInteger(num) || num < 0 || num > 9999) return null;
-  return num;
-}
 
 export async function updateMatchScoreAction(input: {
   matchId: string;
@@ -245,8 +299,15 @@ export async function updateMatchScoreAction(input: {
     };
   }
 
-  const scoreA = parseMatchScore(input.scoreA);
-  const scoreB = parseMatchScore(input.scoreB);
+  if (!verified.judge.canManageBracket) {
+    return {
+      ok: false,
+      error: "Akun juri Anda tidak memiliki izin sebagai Wasit / Operator Bracket.",
+    };
+  }
+
+  const scoreA = parseSharedMatchScore(input.scoreA);
+  const scoreB = parseSharedMatchScore(input.scoreB);
   if (scoreA === null || scoreB === null) {
     return { ok: false, error: "Skor harus bilangan bulat 0–9.999." };
   }
@@ -254,7 +315,7 @@ export async function updateMatchScoreAction(input: {
   try {
     const match = await prisma.match.findFirst({
       where: { id: input.matchId.trim(), eventId: verified.event.id },
-      select: { id: true, categoryId: true, status: true },
+      select: { id: true, categoryId: true },
     });
     if (!match) {
       return { ok: false, error: "Pertandingan tidak ditemukan." };
@@ -266,21 +327,13 @@ export async function updateMatchScoreAction(input: {
       };
     }
 
-    await prisma.match.update({
-      where: { id: match.id },
-      data: {
-        scoreA,
-        scoreB,
-        status: match.status === "FINISHED" ? "FINISHED" : "LIVE",
-        updatedBy: verified.judge.name,
-      },
+    return await saveLiveMatchScore({
+      eventId: verified.event.id,
+      matchId: match.id,
+      scoreA,
+      scoreB,
+      updatedBy: verified.judge.name,
     });
-
-    revalidatePath("/juri");
-    revalidatePath(`/events/${verified.event.id}/bracket`);
-    revalidatePath(`/events/${verified.event.id}/bracket/view`);
-    revalidatePath(`/events/${verified.event.id}/leaderboard`);
-    return { ok: true };
   } catch (error) {
     console.error("updateMatchScoreAction error:", error);
     return { ok: false, error: "Gagal menyimpan skor pertandingan." };
@@ -301,8 +354,15 @@ export async function finishMatchAction(input: {
     };
   }
 
-  const scoreA = parseMatchScore(input.scoreA);
-  const scoreB = parseMatchScore(input.scoreB);
+  if (!verified.judge.canManageBracket) {
+    return {
+      ok: false,
+      error: "Akun juri Anda tidak memiliki izin sebagai Wasit / Operator Bracket.",
+    };
+  }
+
+  const scoreA = parseSharedMatchScore(input.scoreA);
+  const scoreB = parseSharedMatchScore(input.scoreB);
   if (scoreA === null || scoreB === null) {
     return { ok: false, error: "Skor harus bilangan bulat 0–9.999." };
   }
@@ -310,14 +370,7 @@ export async function finishMatchAction(input: {
   try {
     const match = await prisma.match.findFirst({
       where: { id: input.matchId.trim(), eventId: verified.event.id },
-      select: {
-        id: true,
-        categoryId: true,
-        participantAId: true,
-        participantBId: true,
-        nextMatchId: true,
-        nextSlot: true,
-      },
+      select: { id: true, categoryId: true },
     });
 
     if (!match) {
@@ -330,50 +383,150 @@ export async function finishMatchAction(input: {
       };
     }
 
-    const winnerId = input.winnerId.trim();
-    if (
-      !winnerId ||
-      (winnerId !== match.participantAId && winnerId !== match.participantBId)
-    ) {
-      return {
-        ok: false,
-        error: "Pemenang harus salah satu peserta di pertandingan ini.",
-      };
-    }
-
-    await prisma.$transaction(async (tx) => {
-      await tx.match.update({
-        where: { id: match.id },
-        data: {
-          scoreA,
-          scoreB,
-          winnerId,
-          status: "FINISHED",
-          updatedBy: verified.judge.name,
-        },
-      });
-
-      if (
-        match.nextMatchId &&
-        (match.nextSlot === "A" || match.nextSlot === "B")
-      ) {
-        await tx.match.update({
-          where: { id: match.nextMatchId },
-          data:
-            match.nextSlot === "A"
-              ? { participantAId: winnerId }
-              : { participantBId: winnerId },
-        });
-      }
+    return await completeMatchAndAdvance({
+      eventId: verified.event.id,
+      matchId: match.id,
+      scoreA,
+      scoreB,
+      winnerId: input.winnerId.trim(),
+      updatedBy: verified.judge.name,
     });
-
-    revalidatePath("/juri");
-    revalidatePath(`/events/${verified.event.id}/bracket`);
-    revalidatePath(`/events/${verified.event.id}/bracket/view`);
-    revalidatePath(`/events/${verified.event.id}/leaderboard`);
-    return { ok: true };
   } catch (error) {
     console.error("finishMatchAction error:", error);
     return { ok: false, error: "Gagal menetapkan pemenang pertandingan." };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Penalty Logging by Authorized Judge / Field Supervisor
+// ---------------------------------------------------------------------------
+
+export async function submitJudgePenaltyAction(input: {
+  categoryId: string;
+  participantId: string;
+  ruleId?: string | null;
+  label?: string;
+  pointsPerUnit?: unknown;
+  qty: unknown;
+  note?: string;
+}): Promise<ActionResult<{ logId: string; totalDeduction: number }>> {
+  const verified = await verifyActiveJudgeSession();
+  if (!verified) {
+    return {
+      ok: false,
+      error: "Sesi juri tidak valid atau event sudah tidak aktif. Masuk ulang.",
+    };
+  }
+
+  if (!verified.judge.canManagePenalty) {
+    return {
+      ok: false,
+      error: "Akun juri Anda tidak memiliki izin mencatat pengurangan nilai (penalti).",
+    };
+  }
+
+  const cleanCategoryId = input.categoryId.trim();
+  const cleanParticipantId = input.participantId.trim();
+  const cleanRuleId = input.ruleId?.trim() || null;
+
+  if (!cleanCategoryId || !cleanParticipantId) {
+    return { ok: false, error: "Jenjang dan peserta wajib dipilih." };
+  }
+
+  if (!canJudgeAccessCategory(verified.judge.categoryIds, cleanCategoryId)) {
+    return {
+      ok: false,
+      error: "Anda tidak memiliki izin akses pada jenjang peserta ini.",
+    };
+  }
+
+  try {
+    const [rubricModule, participant] = await Promise.all([
+      prisma.eventModule.findFirst({
+        where: { eventId: verified.event.id, module: { slug: "rubric" } },
+        select: { id: true },
+      }),
+      prisma.participant.findFirst({
+        where: {
+          id: cleanParticipantId,
+          eventId: verified.event.id,
+          categoryId: cleanCategoryId,
+        },
+        select: { id: true },
+      }),
+    ]);
+
+    if (!rubricModule) {
+      return {
+        ok: false,
+        error: "Fitur penalti hanya tersedia jika modul Rubrik & Bobot aktif.",
+      };
+    }
+
+    if (!participant) {
+      return { ok: false, error: "Peserta tidak ditemukan pada jenjang ini." };
+    }
+
+    let label = input.label ?? "";
+    let pointsPerUnit = input.pointsPerUnit;
+    let isManual = true;
+
+    if (cleanRuleId) {
+      const rule = await prisma.penaltyRule.findFirst({
+        where: {
+          id: cleanRuleId,
+          eventId: verified.event.id,
+          categoryId: cleanCategoryId,
+        },
+        select: { id: true, name: true, pointsPerUnit: true },
+      });
+      if (!rule) {
+        return {
+          ok: false,
+          error: "Preset pelanggaran tidak ditemukan pada jenjang ini.",
+        };
+      }
+      label = rule.name;
+      pointsPerUnit = rule.pointsPerUnit;
+      isManual = false;
+    }
+
+    const validated = validatePenaltyLogInput({
+      isManual,
+      label,
+      pointsPerUnit,
+      qty: input.qty,
+      note: input.note,
+    });
+    if (!validated.ok) return validated;
+
+    const created = await prisma.penaltyLog.create({
+      data: {
+        eventId: verified.event.id,
+        categoryId: cleanCategoryId,
+        participantId: cleanParticipantId,
+        ruleId: cleanRuleId,
+        label: validated.data.label,
+        pointsPerUnit: validated.data.pointsPerUnit,
+        qty: validated.data.qty,
+        totalDeduction: validated.data.totalDeduction,
+        note: validated.data.note,
+        recordedBy: verified.judge.name,
+      },
+      select: { id: true, totalDeduction: true },
+    });
+
+    revalidatePath("/juri");
+    revalidatePath(`/events/${verified.event.id}/penalties`);
+    revalidatePath(`/events/${verified.event.id}/leaderboard`);
+    revalidatePath(`/events/${verified.event.id}/reports`);
+    return {
+      ok: true,
+      logId: created.id,
+      totalDeduction: created.totalDeduction,
+    };
+  } catch (error) {
+    console.error("submitJudgePenaltyAction error:", error);
+    return { ok: false, error: "Gagal mencatat penalti." };
   }
 }

@@ -12,10 +12,20 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { requireUser } from "@/core/auth/session";
-import { canJudgeAccessCategory } from "@/core/judge-auth";
+import {
+  canJudgeAccessCategory,
+  formatJudgeCriteriaSummary,
+} from "@/core/judge-auth";
 import { prisma } from "@/lib/prisma";
 import { getRoundLabel } from "@/modules/bracket/generate";
-import { aggregateLeaderboard } from "@/modules/leaderboard/aggregate";
+import { deriveBracketPlacements } from "@/modules/bracket/placements";
+import { computeAwardsForCategory } from "@/modules/leaderboard/awards";
+import { aggregateLeaderboardByCriteria } from "@/modules/leaderboard/criteria-aggregate";
+import {
+  applyPenaltyToScore,
+  groupPenaltiesByParticipant,
+} from "@/modules/rubric/penalty";
+import { getCategoryRubricConfig } from "@/modules/rubric/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +47,11 @@ export default async function EventReportsPage({
     },
     include: {
       user: { select: { name: true, organizationName: true } },
+      modules: {
+        where: { module: { slug: "rubric" } },
+        take: 1,
+        select: { config: true },
+      },
       categories: {
         orderBy: { createdAt: "asc" },
         include: {
@@ -45,7 +60,12 @@ export default async function EventReportsPage({
       },
       judges: {
         orderBy: { createdAt: "asc" },
-        select: { id: true, name: true, categoryIds: true },
+        select: {
+          id: true,
+          name: true,
+          categoryIds: true,
+          criteriaAssignments: true,
+        },
       },
     },
   });
@@ -59,7 +79,7 @@ export default async function EventReportsPage({
     event.categories[0] ??
     null;
 
-  const [participants, scores, matches] = activeCategory
+  const [participants, scores, matches, penaltyLogs, awardRules] = activeCategory
     ? await Promise.all([
         prisma.participant.findMany({
           where: { eventId: event.id, categoryId: activeCategory.id },
@@ -75,6 +95,7 @@ export default async function EventReportsPage({
           select: {
             participantId: true,
             judgeName: true,
+            scoreData: true,
             totalScore: true,
             createdAt: true,
           },
@@ -83,11 +104,78 @@ export default async function EventReportsPage({
           where: { eventId: event.id, categoryId: activeCategory.id },
           orderBy: [{ round: "asc" }, { matchOrder: "asc" }],
         }),
+        prisma.penaltyLog.findMany({
+          where: { eventId: event.id, categoryId: activeCategory.id },
+          orderBy: { createdAt: "asc" },
+          include: {
+            participant: { select: { code: true, name: true } },
+          },
+        }),
+        prisma.awardRule.findMany({
+          where: { eventId: event.id, categoryId: activeCategory.id },
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        }),
       ])
-    : [[], [], []];
+    : [[], [], [], [], []];
 
   const isBracketCategory = matches.length > 0;
-  const leaderboardRows = aggregateLeaderboard(participants, scores);
+  const activeRubricConfig = activeCategory
+    ? getCategoryRubricConfig(event.modules[0]?.config, activeCategory.id)
+    : null;
+  const computedAwards =
+    !isBracketCategory && activeCategory && awardRules.length > 0
+      ? computeAwardsForCategory({
+          rules: awardRules,
+          participants,
+          scores,
+          penaltyLogs,
+          rubricConfig: activeRubricConfig,
+        })
+      : [];
+  const rawLeaderboardRows = aggregateLeaderboardByCriteria(
+    participants,
+    scores,
+    activeRubricConfig
+  );
+  const penaltiesByParticipant = groupPenaltiesByParticipant(penaltyLogs);
+
+  const leaderboardRows = rawLeaderboardRows
+    .map((row) => {
+      const totalDeduction =
+        penaltiesByParticipant.get(row.participantId)?.totalDeduction ?? 0;
+      const finalScore =
+        row.averageScore !== null
+          ? applyPenaltyToScore(row.averageScore, totalDeduction)
+          : null;
+      return { ...row, totalDeduction, finalScore };
+    })
+    .sort((a, b) => {
+      if (a.finalScore === null && b.finalScore === null) {
+        return a.participantCode.localeCompare(b.participantCode);
+      }
+      if (a.finalScore === null) return 1;
+      if (b.finalScore === null) return -1;
+      if (b.finalScore !== a.finalScore) return b.finalScore - a.finalScore;
+      return a.participantCode.localeCompare(b.participantCode);
+    });
+
+  let reportRank = 0;
+  for (let i = 0; i < leaderboardRows.length; i++) {
+    if (leaderboardRows[i].finalScore === null) {
+      leaderboardRows[i].rank = 0;
+      continue;
+    }
+    if (i > 0 && leaderboardRows[i - 1].finalScore === leaderboardRows[i].finalScore) {
+      leaderboardRows[i].rank = reportRank;
+    } else {
+      reportRank = i + 1;
+      leaderboardRows[i].rank = reportRank;
+    }
+  }
+  const activeSections = activeRubricConfig?.sections.map((s) => ({
+    id: s.id,
+    title: s.title,
+  })) ?? [];
   const categoryJudges = activeCategory
     ? event.judges.filter((j) =>
         canJudgeAccessCategory(j.categoryIds, activeCategory.id)
@@ -98,34 +186,11 @@ export default async function EventReportsPage({
   const totalRounds =
     matches.length > 0 ? Math.max(...matches.map((m) => m.round)) : 1;
 
-  // Derive Juara 1, Juara 2, and Semifinalists for Bracket report
-  const finalMatch = isBracketCategory
-    ? matches.find((m) => m.round === totalRounds)
-    : null;
-  const champion =
-    finalMatch?.status === "FINISHED" && finalMatch.winnerId
-      ? participantMap.get(finalMatch.winnerId)
-      : null;
-  const runnerUpId =
-    finalMatch?.status === "FINISHED" && finalMatch.winnerId
-      ? finalMatch.winnerId === finalMatch.participantAId
-        ? finalMatch.participantBId
-        : finalMatch.participantAId
-      : null;
-  const runnerUp = runnerUpId ? participantMap.get(runnerUpId) : null;
-  const semifinalists =
-    isBracketCategory && totalRounds >= 2
-      ? matches
-          .filter((m) => m.round === totalRounds - 1 && m.status === "FINISHED")
-          .map((m) => {
-            const loserId =
-              m.winnerId === m.participantAId
-                ? m.participantBId
-                : m.participantAId;
-            return loserId ? participantMap.get(loserId) : null;
-          })
-          .filter((p): p is { id: string; name: string; code: string } => Boolean(p))
-      : [];
+  // Derive Juara 1, Juara 2, and Semifinalists via shared helper
+  const bracketPlacements = deriveBracketPlacements(matches, participants);
+  const champion = bracketPlacements.champion;
+  const runnerUp = bracketPlacements.runnerUp;
+  const semifinalists = bracketPlacements.semifinalists;
 
   const organizerName =
     event.user?.organizationName ?? user.organizationName ?? "Panitia Penyelenggara";
@@ -398,62 +463,210 @@ export default async function EventReportsPage({
                 </div>
               </div>
             ) : (
-              <div className="mt-6 overflow-x-auto">
-                <table className="w-full border-collapse text-sm">
-                  <thead>
-                    <tr className="bg-[#F8FAFC] text-left">
-                      <th className="w-16 border border-slate-300 px-3 py-2 text-center font-bold">
-                        Rank
-                      </th>
-                      <th className="w-24 border border-slate-300 px-3 py-2 font-bold">
-                        Kode
-                      </th>
-                      <th className="border border-slate-300 px-3 py-2 font-bold">
-                        Nama Peserta / Tim
-                      </th>
-                      <th className="w-28 border border-slate-300 px-3 py-2 text-center font-bold">
-                        Jml Juri
-                      </th>
-                      <th className="w-32 border border-slate-300 px-3 py-2 text-right font-bold">
-                        Total Nilai
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {leaderboardRows.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={5}
-                          className="border border-slate-300 px-3 py-6 text-center text-muted-foreground"
-                        >
-                          Belum ada peserta pada jenjang ini.
-                        </td>
+              <div className="mt-5 space-y-4 print:mt-3.5 print:space-y-3">
+                {computedAwards.length > 0 ? (
+                  <div className="overflow-x-auto">
+                    <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-slate-700 print:mb-1 print:text-[9.5pt]">
+                      Penetapan Juara &amp; Gelar Resmi
+                    </h3>
+                    <table className="w-full border-collapse text-sm print:text-[9.5pt]">
+                      <thead>
+                        <tr className="bg-[#F8FAFC] text-left">
+                          <th className="w-40 border border-slate-300 px-2.5 py-1.5 font-bold">
+                            Gelar / Juara
+                          </th>
+                          <th className="w-20 border border-slate-300 px-2.5 py-1.5 font-bold">
+                            Kode
+                          </th>
+                          <th className="border border-slate-300 px-2.5 py-1.5 font-bold">
+                            Nama Peserta / Tim
+                          </th>
+                          <th className="border border-slate-300 px-2.5 py-1.5 font-bold">
+                            Sumber Nilai
+                          </th>
+                          <th className="w-24 border border-slate-300 px-2.5 py-1.5 text-right font-bold">
+                            Skor
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {computedAwards.flatMap((award) =>
+                          award.winners.length === 0
+                            ? [
+                                <tr key={`empty-${award.ruleId}`}>
+                                  <td className="border border-slate-300 px-2.5 py-1.5 font-semibold">
+                                    {award.name}
+                                  </td>
+                                  <td
+                                    colSpan={4}
+                                    className="border border-slate-300 px-2.5 py-1.5 text-xs text-muted-foreground"
+                                  >
+                                    Belum ada peserta yang memenuhi rentang
+                                    peringkat ini.
+                                  </td>
+                                </tr>,
+                              ]
+                            : award.winners.map((w) => (
+                                <tr key={`${award.ruleId}-${w.participantId}`}>
+                                  <td className="whitespace-nowrap border border-slate-300 px-2.5 py-1.5 font-semibold">
+                                    {w.titleLabel}
+                                    {w.isTied ? (
+                                      <span className="ml-1 text-[10px] font-normal italic text-amber-700">
+                                        (Seri)
+                                      </span>
+                                    ) : null}
+                                  </td>
+                                  <td className="border border-slate-300 px-2.5 py-1.5 font-mono text-xs">
+                                    {w.participantCode}
+                                  </td>
+                                  <td className="border border-slate-300 px-2.5 py-1.5 font-medium">
+                                    {w.participantName}
+                                  </td>
+                                  <td className="border border-slate-300 px-2.5 py-1.5 text-xs text-slate-600">
+                                    {award.sourceLabel}
+                                  </td>
+                                  <td className="border border-slate-300 px-2.5 py-1.5 text-right font-bold tabular-nums">
+                                    {w.score.toFixed(2)}
+                                  </td>
+                                </tr>
+                              ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
+
+                <div className="overflow-x-auto">
+                  {computedAwards.length > 0 ? (
+                    <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-slate-700 print:mb-1 print:text-[9.5pt]">
+                      Klasemen Keseluruhan
+                    </h3>
+                  ) : null}
+                  <table className="w-full border-collapse text-sm print:text-[10pt]">
+                    <thead>
+                      <tr className="bg-[#F8FAFC] text-left">
+                        <th className="w-14 border border-slate-300 px-2.5 py-2 text-center font-bold">
+                          Rank
+                        </th>
+                        <th className="w-20 border border-slate-300 px-2.5 py-2 font-bold">
+                          Kode
+                        </th>
+                        <th className="border border-slate-300 px-2.5 py-2 font-bold">
+                          Nama Peserta / Tim
+                        </th>
+                        <th className="w-24 border border-slate-300 px-2.5 py-2 text-right font-bold">
+                          Nilai Murni
+                        </th>
+                        <th className="w-24 border border-slate-300 px-2.5 py-2 text-right font-bold">
+                          Pengurangan
+                        </th>
+                        <th className="w-24 border border-slate-300 px-2.5 py-2 text-right font-bold">
+                          Nilai Akhir
+                        </th>
                       </tr>
-                    ) : (
-                      leaderboardRows.map((row) => (
-                        <tr key={row.participantId}>
-                          <td className="border border-slate-300 px-3 py-2 text-center font-bold tabular-nums">
-                            {row.averageScore !== null ? row.rank : "—"}
-                          </td>
-                          <td className="border border-slate-300 px-3 py-2 font-mono text-xs">
-                            {row.participantCode}
-                          </td>
-                          <td className="border border-slate-300 px-3 py-2 font-medium">
-                            {row.participantName}
-                          </td>
-                          <td className="border border-slate-300 px-3 py-2 text-center tabular-nums">
-                            {row.judgeCount}
-                          </td>
-                          <td className="border border-slate-300 px-3 py-2 text-right font-bold tabular-nums">
-                            {row.averageScore !== null
-                              ? row.averageScore.toFixed(2)
-                              : "—"}
+                    </thead>
+                    <tbody>
+                      {leaderboardRows.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            className="border border-slate-300 px-3 py-6 text-center text-muted-foreground"
+                          >
+                            Belum ada peserta pada jenjang ini.
                           </td>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                      ) : (
+                        leaderboardRows.map((row) => (
+                          <tr key={row.participantId}>
+                            <td className="border border-slate-300 px-2.5 py-1.5 text-center font-bold tabular-nums">
+                              {row.finalScore !== null ? row.rank : "—"}
+                            </td>
+                            <td className="border border-slate-300 px-2.5 py-1.5 font-mono text-xs">
+                              {row.participantCode}
+                            </td>
+                            <td className="border border-slate-300 px-2.5 py-1.5 font-medium">
+                              {row.participantName}
+                            </td>
+                            <td className="border border-slate-300 px-2.5 py-1.5 text-right tabular-nums">
+                              {row.averageScore !== null
+                                ? row.averageScore.toFixed(2)
+                                : "—"}
+                            </td>
+                            <td className="border border-slate-300 px-2.5 py-1.5 text-right tabular-nums text-[#D6000D]">
+                              {row.totalDeduction > 0
+                                ? `−${row.totalDeduction}`
+                                : "—"}
+                            </td>
+                            <td className="border border-slate-300 px-2.5 py-1.5 text-right font-bold tabular-nums">
+                              {row.finalScore !== null
+                                ? row.finalScore.toFixed(2)
+                                : "—"}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {penaltyLogs.length > 0 ? (
+                  <div className="break-inside-avoid">
+                    <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-slate-700 print:mb-1 print:text-[9.5pt]">
+                      Rincian Pengurangan Nilai
+                    </h3>
+                    <table className="w-full border-collapse text-xs print:text-[9pt]">
+                      <thead>
+                        <tr className="bg-[#F8FAFC] text-left">
+                          <th className="border border-slate-300 px-2 py-1 font-bold">
+                            Tim / Peserta
+                          </th>
+                          <th className="border border-slate-300 px-2 py-1 font-bold">
+                            Pelanggaran
+                          </th>
+                          <th className="w-12 border border-slate-300 px-2 py-1 text-center font-bold">
+                            Qty
+                          </th>
+                          <th className="border border-slate-300 px-2 py-1 font-bold">
+                            Catatan
+                          </th>
+                          <th className="w-20 border border-slate-300 px-2 py-1 text-right font-bold">
+                            Potongan
+                          </th>
+                          <th className="w-28 border border-slate-300 px-2 py-1 font-bold">
+                            Pencatat
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {penaltyLogs.map((log) => (
+                          <tr key={log.id}>
+                            <td className="border border-slate-300 px-2 py-1">
+                              <span className="font-mono text-[10px]">
+                                {log.participant.code}
+                              </span>{" "}
+                              {log.participant.name}
+                            </td>
+                            <td className="border border-slate-300 px-2 py-1">
+                              {log.label}
+                            </td>
+                            <td className="border border-slate-300 px-2 py-1 text-center tabular-nums">
+                              {log.qty}
+                            </td>
+                            <td className="border border-slate-300 px-2 py-1 text-slate-600">
+                              {log.note ?? "—"}
+                            </td>
+                            <td className="border border-slate-300 px-2 py-1 text-right font-semibold tabular-nums text-[#D6000D]">
+                              −{log.totalDeduction}
+                            </td>
+                            <td className="border border-slate-300 px-2 py-1">
+                              {log.recordedBy}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
               </div>
             )}
 
@@ -475,6 +688,15 @@ export default async function EventReportsPage({
                     <p className="text-xs text-slate-700 print:text-[9.5pt]">
                       Dewan Juri {idx + 1}
                     </p>
+                    {!isBracketCategory ? (
+                      <p className="text-[10px] italic text-slate-500 print:text-[8.5pt]">
+                        {formatJudgeCriteriaSummary(
+                          judge.criteriaAssignments,
+                          activeCategory.id,
+                          activeSections
+                        )}
+                      </p>
+                    ) : null}
                     <div className="h-16 print:h-14" />
                     <p className="border-t border-black pt-1 font-bold">
                       {judge.name}

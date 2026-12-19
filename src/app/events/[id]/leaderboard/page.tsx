@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Clock, EyeOff, Trophy } from "lucide-react";
 import { BroadcastBracketView } from "@/components/broadcast-bracket-view";
 import { AutoRefreshControl } from "@/components/auto-refresh";
+import { LeaderboardViewTabs } from "@/components/leaderboard-view-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,8 +23,14 @@ import {
 } from "@/components/ui/table";
 import { getCurrentUser } from "@/core/auth/session";
 import { prisma } from "@/lib/prisma";
-import { aggregateLeaderboard } from "@/modules/leaderboard/aggregate";
+import { computeAwardsForCategory } from "@/modules/leaderboard/awards";
+import { aggregateLeaderboardByCriteria } from "@/modules/leaderboard/criteria-aggregate";
 import { getLeaderboardPublicState } from "@/modules/leaderboard/visibility";
+import {
+  applyPenaltyToScore,
+  groupPenaltiesByParticipant,
+} from "@/modules/rubric/penalty";
+import { getCategoryRubricConfig } from "@/modules/rubric/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -48,8 +55,8 @@ export default async function EventLeaderboardPage({
         },
       },
       modules: {
-        where: { module: { slug: "leaderboard" } },
-        take: 1,
+        where: { module: { slug: { in: ["leaderboard", "rubric"] } } },
+        include: { module: { select: { slug: true } } },
       },
     },
   });
@@ -61,7 +68,10 @@ export default async function EventLeaderboardPage({
   const isOwner =
     currentUser !== null &&
     (event.userId === currentUser.id || event.userId === null);
-  const leaderboardModule = event.modules[0];
+  const leaderboardModule = event.modules.find(
+    (m) => m.module.slug === "leaderboard"
+  );
+  const rubricModule = event.modules.find((m) => m.module.slug === "rubric");
   const leaderboardEnabled = Boolean(leaderboardModule);
   const publicState = leaderboardModule
     ? getLeaderboardPublicState(leaderboardModule.config)
@@ -73,7 +83,7 @@ export default async function EventLeaderboardPage({
     event.categories[0] ??
     null;
 
-  const [participants, scores, bracketMatches] =
+  const [participants, scores, bracketMatches, penaltyLogs, awardRules] =
     leaderboardEnabled && canView && activeCategory
       ? await Promise.all([
           prisma.participant.findMany({
@@ -93,6 +103,7 @@ export default async function EventLeaderboardPage({
             select: {
               participantId: true,
               judgeName: true,
+              scoreData: true,
               totalScore: true,
               createdAt: true,
             },
@@ -104,10 +115,102 @@ export default async function EventLeaderboardPage({
             },
             orderBy: [{ round: "asc" }, { matchOrder: "asc" }],
           }),
+          prisma.penaltyLog.findMany({
+            where: {
+              eventId: event.id,
+              categoryId: activeCategory.id,
+            },
+            orderBy: { createdAt: "desc" },
+            select: {
+              id: true,
+              participantId: true,
+              label: true,
+              pointsPerUnit: true,
+              qty: true,
+              totalDeduction: true,
+              note: true,
+              recordedBy: true,
+              createdAt: true,
+            },
+          }),
+          prisma.awardRule.findMany({
+            where: {
+              eventId: event.id,
+              categoryId: activeCategory.id,
+            },
+            orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+          }),
         ])
-      : [[], [], []];
+      : [[], [], [], [], []];
 
-  const rows = aggregateLeaderboard(participants, scores);
+  const activeRubricConfig =
+    rubricModule && activeCategory
+      ? getCategoryRubricConfig(rubricModule.config, activeCategory.id)
+      : null;
+  const computedAwards =
+    activeCategory && awardRules.length > 0
+      ? computeAwardsForCategory({
+          rules: awardRules,
+          participants,
+          scores,
+          penaltyLogs,
+          rubricConfig: activeRubricConfig,
+        })
+      : [];
+  const rawRows = aggregateLeaderboardByCriteria(
+    participants,
+    scores,
+    activeRubricConfig
+  );
+  const penaltiesByParticipant = groupPenaltiesByParticipant(penaltyLogs);
+  const showPenaltyCols = Boolean(rubricModule);
+
+  const rows = rawRows
+    .map((r) => {
+      const penaltyEntry = penaltiesByParticipant.get(r.participantId);
+      const totalDeduction = penaltyEntry?.totalDeduction ?? 0;
+      const finalScore =
+        r.averageScore !== null
+          ? applyPenaltyToScore(r.averageScore, totalDeduction)
+          : null;
+      return {
+        ...r,
+        totalDeduction,
+        finalScore,
+      };
+    })
+    .sort((a, b) => {
+      if (a.finalScore === null && b.finalScore === null) {
+        return a.participantCode.localeCompare(b.participantCode);
+      }
+      if (a.finalScore === null) return 1;
+      if (b.finalScore === null) return -1;
+      if (b.finalScore !== a.finalScore) return b.finalScore - a.finalScore;
+      return a.participantCode.localeCompare(b.participantCode);
+    })
+    .map((r, idx, list) => {
+      if (r.finalScore === null) return { ...r, rank: 0 };
+      let rank = idx + 1;
+      if (idx > 0 && list[idx - 1].finalScore === r.finalScore) {
+        rank = idx;
+      }
+      return { ...r, rank };
+    });
+
+  // Proper dense/competition rank assignment on ties
+  let currentRank = 0;
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i].finalScore === null) {
+      rows[i].rank = 0;
+      continue;
+    }
+    if (i > 0 && rows[i - 1].finalScore === rows[i].finalScore) {
+      rows[i].rank = currentRank;
+    } else {
+      currentRank = i + 1;
+      rows[i].rank = currentRank;
+    }
+  }
   const scoredParticipants = rows.filter((r) => r.averageScore !== null).length;
   const activeJudges = new Set(
     scores.map((s) => s.judgeName.trim().toLowerCase())
@@ -330,94 +433,207 @@ export default async function EventLeaderboardPage({
                 </Card>
               </div>
 
-              <Card className="projector-surface">
-                <CardHeader>
-                  <CardTitle>
-                    Peringkat — {activeCategory.name}
-                  </CardTitle>
-                  <CardDescription>
-                    Rata-rata skor berbobot dari seluruh juri di jenjang{" "}
-                    <strong>{activeCategory.name}</strong>, diurutkan dari tertinggi
-                    ke terendah.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {rows.length === 0 ? (
-                    <p className="rounded-md border border-dashed py-8 text-center text-sm text-muted-foreground">
-                      Belum ada peserta terdaftar pada jenjang{" "}
-                      <strong>{activeCategory.name}</strong>.
-                    </p>
-                  ) : (
-                    <div className="overflow-x-auto rounded-md border">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead className="w-[80px] text-center">
-                              Rank
-                            </TableHead>
-                            <TableHead className="w-[110px]">Kode</TableHead>
-                            <TableHead>Peserta</TableHead>
-                            <TableHead>Rincian Juri</TableHead>
-                            <TableHead className="w-[140px] text-right">
-                              Rata-rata Skor
-                            </TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {rows.map((row) => (
-                            <TableRow key={row.participantId}>
-                              <TableCell className="text-center">
-                                {row.averageScore !== null ? (
-                                  <Badge
-                                    variant={row.rank <= 3 ? "default" : "secondary"}
-                                    className="tabular-nums"
-                                  >
-                                    #{row.rank}
-                                  </Badge>
-                                ) : (
-                                  <span className="text-xs text-muted-foreground">
-                                    —
-                                  </span>
-                                )}
-                              </TableCell>
-                              <TableCell className="font-mono text-xs">
-                                {row.participantCode}
-                              </TableCell>
-                              <TableCell className="font-medium">
-                                {row.participantName}
-                              </TableCell>
-                              <TableCell>
-                                {row.judgeScores.length === 0 ? (
-                                  <span className="text-xs text-muted-foreground">
-                                    Belum ada nilai
-                                  </span>
-                                ) : (
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {row.judgeScores.map((js) => (
+              {(() => {
+                const standingsCard = (
+                  <Card className="projector-surface">
+                    <CardHeader>
+                      <CardTitle>
+                        Peringkat — {activeCategory.name}
+                      </CardTitle>
+                      <CardDescription>
+                        Nilai akhir setelah penalti dari seluruh juri di jenjang{" "}
+                        <strong>{activeCategory.name}</strong>, diurutkan dari
+                        tertinggi ke terendah.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {rows.length === 0 ? (
+                        <p className="rounded-md border border-dashed py-8 text-center text-sm text-muted-foreground">
+                          Belum ada peserta terdaftar pada jenjang{" "}
+                          <strong>{activeCategory.name}</strong>.
+                        </p>
+                      ) : (
+                        <div className="overflow-x-auto rounded-md border">
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead className="w-[72px] text-center">
+                                  Rank
+                                </TableHead>
+                                <TableHead className="w-[96px]">Kode</TableHead>
+                                <TableHead>Peserta</TableHead>
+                                <TableHead>Rincian Juri</TableHead>
+                                <TableHead className="w-[115px] text-right">
+                                  Nilai Murni
+                                </TableHead>
+                                {showPenaltyCols ? (
+                                  <TableHead className="w-[100px] text-right">
+                                    Penalti
+                                  </TableHead>
+                                ) : null}
+                                <TableHead className="w-[125px] text-right">
+                                  Nilai Akhir
+                                </TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {rows.map((row) => (
+                                <TableRow key={row.participantId}>
+                                  <TableCell className="text-center">
+                                    {row.finalScore !== null ? (
                                       <Badge
-                                        key={js.judgeName}
-                                        variant="outline"
-                                        className="text-xs font-normal tabular-nums"
+                                        variant={row.rank <= 3 ? "default" : "secondary"}
+                                        className="tabular-nums"
                                       >
-                                        {js.judgeName}: {js.totalScore.toFixed(2)}
+                                        #{row.rank}
                                       </Badge>
-                                    ))}
+                                    ) : (
+                                      <span className="text-xs text-muted-foreground">
+                                        —
+                                      </span>
+                                    )}
+                                  </TableCell>
+                                  <TableCell className="font-mono text-xs">
+                                    {row.participantCode}
+                                  </TableCell>
+                                  <TableCell className="font-medium">
+                                    {row.participantName}
+                                  </TableCell>
+                                  <TableCell>
+                                    {row.judgeScores.length === 0 ? (
+                                      <span className="text-xs text-muted-foreground">
+                                        Belum ada nilai
+                                      </span>
+                                    ) : (
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {row.judgeScores.map((js) => (
+                                          <Badge
+                                            key={js.judgeName}
+                                            variant="outline"
+                                            className="text-xs font-normal tabular-nums"
+                                          >
+                                            {js.judgeName}: {js.totalScore.toFixed(2)}
+                                          </Badge>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </TableCell>
+                                  <TableCell className="text-right text-sm tabular-nums text-muted-foreground">
+                                    {row.averageScore !== null
+                                      ? row.averageScore.toFixed(2)
+                                      : "—"}
+                                  </TableCell>
+                                  {showPenaltyCols ? (
+                                    <TableCell className="text-right text-sm font-medium tabular-nums">
+                                      {row.totalDeduction > 0 ? (
+                                        <span className="text-[#D6000D]">
+                                          −{row.totalDeduction}
+                                        </span>
+                                      ) : (
+                                        <span className="text-muted-foreground">
+                                          —
+                                        </span>
+                                      )}
+                                    </TableCell>
+                                  ) : null}
+                                  <TableCell className="text-right font-bold tabular-nums text-[#2B468B]">
+                                    {row.finalScore !== null
+                                      ? row.finalScore.toFixed(2)
+                                      : "—"}
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+
+                if (computedAwards.length === 0) {
+                  return standingsCard;
+                }
+
+                const awardsCard = (
+                  <Card className="projector-surface">
+                    <CardHeader>
+                      <CardTitle>
+                        Rekap Juara &amp; Gelar — {activeCategory.name}
+                      </CardTitle>
+                      <CardDescription>
+                        Penetapan gelar juara otomatis berdasarkan aturan
+                        panitia.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="grid gap-4 md:grid-cols-2">
+                      {computedAwards.map((award) => (
+                        <div
+                          key={award.ruleId}
+                          className="overflow-hidden rounded-xl border bg-[#F8FAFC]"
+                        >
+                          <div className="flex items-center justify-between gap-2 border-b bg-white px-4 py-2.5">
+                            <div>
+                              <h3 className="text-sm font-bold text-[#2B468B]">
+                                {award.name}
+                              </h3>
+                              <p className="text-[11px] text-muted-foreground">
+                                {award.sourceLabel}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="divide-y">
+                            {award.winners.length === 0 ? (
+                              <p className="px-4 py-4 text-xs text-muted-foreground">
+                                Belum ada pemenang.
+                              </p>
+                            ) : (
+                              award.winners.map((w) => (
+                                <div
+                                  key={`${award.ruleId}-${w.participantId}`}
+                                  className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="text-xs font-semibold text-[#2B468B]">
+                                        {w.titleLabel}
+                                      </span>
+                                      {w.isTied ? (
+                                        <Badge
+                                          variant="outline"
+                                          className="border-amber-300 bg-amber-50 text-[10px] text-amber-800"
+                                        >
+                                          Seri
+                                        </Badge>
+                                      ) : null}
+                                    </div>
+                                    <p className="truncate font-medium text-[#2B2F36]">
+                                      <span className="mr-1.5 font-mono text-xs text-muted-foreground">
+                                        {w.participantCode}
+                                      </span>
+                                      {w.participantName}
+                                    </p>
                                   </div>
-                                )}
-                              </TableCell>
-                              <TableCell className="text-right font-bold tabular-nums">
-                                {row.averageScore !== null
-                                  ? row.averageScore.toFixed(2)
-                                  : "—"}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+                                  <span className="shrink-0 font-bold tabular-nums text-[#2B2F36]">
+                                    {w.score.toFixed(2)}
+                                  </span>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </CardContent>
+                  </Card>
+                );
+
+                return (
+                  <LeaderboardViewTabs
+                    standingsContent={standingsCard}
+                    awardsContent={awardsCard}
+                  />
+                );
+              })()}
             </>
           )}
         </>

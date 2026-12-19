@@ -1,6 +1,8 @@
 import type { AggregatedLeaderboardRow } from "@/modules/leaderboard/aggregate";
+import type { ComputedAwardResult } from "@/modules/leaderboard/awards";
 import { getRoundLabel } from "@/modules/bracket/generate";
 import type { CategoryRubricConfig } from "@/modules/rubric";
+import { applyPenaltyToScore } from "@/modules/rubric/penalty";
 
 const UTF8_BOM = "\uFEFF";
 
@@ -27,14 +29,26 @@ export interface RubricCsvScoreRow {
   totalScore: number | string | { toString(): string };
 }
 
+export interface RubricCsvPenaltyRow {
+  participantId: string;
+  label: string;
+  qty: number;
+  totalDeduction: number;
+  note: string | null;
+}
+
 export function buildRubricRecapCsv({
   leaderboardRows,
   rubricConfig,
   rawScores,
+  penaltyLogs = [],
+  computedAwards = [],
 }: {
   leaderboardRows: AggregatedLeaderboardRow[];
   rubricConfig: CategoryRubricConfig;
   rawScores: RubricCsvScoreRow[];
+  penaltyLogs?: RubricCsvPenaltyRow[];
+  computedAwards?: ComputedAwardResult[];
 }): string {
   const flatItems = rubricConfig.sections.flatMap((sec) =>
     sec.items.map((item) => ({
@@ -69,6 +83,41 @@ export function buildRubricRecapCsv({
     judgeMap.set(row.judgeName.trim().toLowerCase(), parsed);
   }
 
+  // Build penalty summary lookup per participant
+  const penaltyMap = new Map<string, { total: number; details: string[] }>();
+  for (const log of penaltyLogs) {
+    const entry = penaltyMap.get(log.participantId) ?? { total: 0, details: [] };
+    entry.total += Number(log.totalDeduction) || 0;
+    const detail = `${log.label} (x${log.qty}: -${log.totalDeduction})${log.note ? ` [${log.note}]` : ""}`;
+    entry.details.push(detail);
+    penaltyMap.set(log.participantId, entry);
+  }
+
+  const rankedRows = leaderboardRows
+    .map((entry) => {
+      const pen = penaltyMap.get(entry.participantId);
+      const totalDeduction = Math.round((pen?.total ?? 0) * 100) / 100;
+      const finalScore =
+        entry.averageScore !== null
+          ? applyPenaltyToScore(entry.averageScore, totalDeduction)
+          : null;
+      return {
+        entry,
+        totalDeduction,
+        finalScore,
+        penaltyDetails: pen ? pen.details.join("; ") : "-",
+      };
+    })
+    .sort((a, b) => {
+      if (a.finalScore === null && b.finalScore === null) {
+        return a.entry.participantCode.localeCompare(b.entry.participantCode);
+      }
+      if (a.finalScore === null) return 1;
+      if (b.finalScore === null) return -1;
+      if (b.finalScore !== a.finalScore) return b.finalScore - a.finalScore;
+      return a.entry.participantCode.localeCompare(b.entry.participantCode);
+    });
+
   const header: string[] = [
     "Peringkat",
     "Kode",
@@ -76,17 +125,29 @@ export function buildRubricRecapCsv({
     "Nama Juri",
     ...flatItems.map((it) => `${it.sectionTitle} - ${it.itemLabel}`),
     "Total Skor Juri",
-    "Rata-rata Skor Akhir",
+    "Nilai Murni",
+    "Total Pengurangan",
+    "Rincian Pengurangan",
+    "Nilai Akhir",
     "Daftar Semua Juri",
   ];
 
   const rows: (string | number | null | undefined)[][] = [header];
 
-  for (const entry of leaderboardRows) {
+  let currentRank = 0;
+  for (let idx = 0; idx < rankedRows.length; idx++) {
+    const { entry, totalDeduction, finalScore, penaltyDetails } = rankedRows[idx];
     const allJudgesText = entry.judgeScores.map((j) => j.judgeName).join("; ");
-    const rankLabel = entry.averageScore !== null ? entry.rank : "-";
-    const avgLabel =
+    if (finalScore !== null) {
+      if (idx === 0 || rankedRows[idx - 1].finalScore !== finalScore) {
+        currentRank = idx + 1;
+      }
+    }
+    const rankLabel = finalScore !== null ? currentRank : "-";
+    const pureLabel =
       entry.averageScore !== null ? entry.averageScore.toFixed(2) : "-";
+    const penaltyLabel = totalDeduction > 0 ? `-${totalDeduction}` : "0";
+    const finalLabel = finalScore !== null ? finalScore.toFixed(2) : "-";
 
     if (entry.judgeScores.length === 0) {
       rows.push([
@@ -96,7 +157,10 @@ export function buildRubricRecapCsv({
         "-",
         ...flatItems.map(() => ""),
         "-",
-        avgLabel,
+        pureLabel,
+        penaltyLabel,
+        penaltyDetails,
+        finalLabel,
         "-",
       ]);
       continue;
@@ -114,9 +178,35 @@ export function buildRubricRecapCsv({
           itemScores[it.itemId] !== undefined ? itemScores[it.itemId] : ""
         ),
         js.totalScore.toFixed(2),
-        avgLabel,
+        pureLabel,
+        penaltyLabel,
+        penaltyDetails,
+        finalLabel,
         allJudgesText,
       ]);
+    }
+  }
+
+  if (computedAwards.length > 0) {
+    rows.push([]);
+    rows.push(["RINGKASAN PENETAPAN JUARA & GELAR"]);
+    rows.push(["Kategori Juara", "Gelar", "Kode", "Nama Peserta", "Sumber Nilai", "Skor", "Status"]);
+    for (const award of computedAwards) {
+      if (award.winners.length === 0) {
+        rows.push([award.name, "-", "-", "Belum ada pemenang", award.sourceLabel, "-", "-"]);
+        continue;
+      }
+      for (const w of award.winners) {
+        rows.push([
+          award.name,
+          w.titleLabel,
+          w.participantCode,
+          w.participantName,
+          award.sourceLabel,
+          w.score.toFixed(2),
+          w.isTied ? "Seri" : "-",
+        ]);
+      }
     }
   }
 

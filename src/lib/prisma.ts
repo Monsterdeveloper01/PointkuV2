@@ -3,25 +3,62 @@ import { PrismaClient } from "@/generated/prisma/client";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
+  prismaSchema: string | undefined;
 };
 
-function createPrismaClient() {
-  const adapter = new PrismaPg({
-    connectionString: process.env.DATABASE_URL ?? "",
-  });
-
-  return new PrismaClient({ adapter });
+function getSchemaFromUrl(connectionString: string): string | undefined {
+  try {
+    const url = new URL(connectionString);
+    return url.searchParams.get("schema") ?? undefined;
+  } catch {
+    return undefined;
+  }
 }
 
-// In dev, discard stale cached client if schema was regenerated with new models.
+function createPrismaClient() {
+  const connectionString = process.env.DATABASE_URL ?? "";
+  const schema = getSchemaFromUrl(connectionString);
+  const adapter = new PrismaPg({ connectionString }, schema ? { schema } : undefined);
+
+  return { client: new PrismaClient({ adapter }), schema };
+}
+
+const currentSchema = getSchemaFromUrl(process.env.DATABASE_URL ?? "");
 const cached = globalForPrisma.prisma;
+const judgeFields = (
+  cached as unknown as {
+    _runtimeDataModel?: { models?: { Judge?: { fields?: { name: string }[] } } };
+  }
+)?._runtimeDataModel?.models?.Judge?.fields;
+const missingJudgeBracketField =
+  Array.isArray(judgeFields) &&
+  !judgeFields.some((f) => f.name === "canManageBracket");
+
+const categoryFields = (
+  cached as unknown as {
+    _runtimeDataModel?: { models?: { Category?: { fields?: { name: string }[] } } };
+  }
+)?._runtimeDataModel?.models?.Category?.fields;
+const missingCategoryFormatField =
+  Array.isArray(categoryFields) &&
+  !categoryFields.some((f) => f.name === "format");
+
 const isStale =
   cached !== undefined &&
-  (typeof (cached as unknown as Record<string, unknown>).user === "undefined" ||
-    typeof (cached as unknown as Record<string, unknown>).match === "undefined");
+  (globalForPrisma.prismaSchema !== currentSchema ||
+    missingJudgeBracketField ||
+    missingCategoryFormatField ||
+    typeof (cached as unknown as Record<string, unknown>).user === "undefined" ||
+    typeof (cached as unknown as Record<string, unknown>).match === "undefined" ||
+    typeof (cached as unknown as Record<string, unknown>).penaltyRule === "undefined" ||
+    typeof (cached as unknown as Record<string, unknown>).penaltyLog === "undefined" ||
+    typeof (cached as unknown as Record<string, unknown>).awardRule === "undefined");
 
-export const prisma = !cached || isStale ? createPrismaClient() : cached;
+const instance = !cached || isStale ? createPrismaClient() : { client: cached, schema: currentSchema };
+
+export const prisma = instance.client;
 
 if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
+  globalForPrisma.prisma = instance.client;
+  globalForPrisma.prismaSchema = instance.schema;
 }

@@ -56,6 +56,9 @@ model Event {
   participants Participant[]
   scores       Score[]
   matches      Match[]
+  penaltyRules PenaltyRule[]
+  penaltyLogs  PenaltyLog[]
+  awardRules   AwardRule[]
 
   @@index([userId])
 }
@@ -64,23 +67,30 @@ model Category {
   id           String        @id @default(cuid())
   eventId      String
   name         String
+  format       String        @default("RUBRIC")
   createdAt    DateTime      @default(now())
   event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
   participants Participant[]
   matches      Match[]
+  penaltyRules PenaltyRule[]
+  penaltyLogs  PenaltyLog[]
+  awardRules   AwardRule[]
 
   @@unique([eventId, name])
   @@index([eventId])
 }
 
 model Judge {
-  id          String   @id @default(cuid())
-  eventId     String
-  name        String
-  pin         String?
-  categoryIds String[] @default([])
-  createdAt   DateTime @default(now())
-  event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  id                  String   @id @default(cuid())
+  eventId             String
+  name                String
+  pin                 String?
+  categoryIds         String[] @default([])
+  criteriaAssignments Json?
+  canManagePenalty    Boolean  @default(false)
+  canManageBracket    Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  event               Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@unique([eventId, name])
   @@index([eventId])
@@ -108,7 +118,8 @@ model Participant {
   createdAt  DateTime @default(now())
   event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  scores     Score[]
+  scores      Score[]
+  penaltyLogs PenaltyLog[]
 
   @@unique([eventId, code])
   @@index([eventId])
@@ -149,6 +160,59 @@ model Match {
   updatedAt      DateTime @updatedAt
   event          Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
   category       Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, categoryId])
+}
+
+model PenaltyRule {
+  id            String       @id @default(cuid())
+  eventId       String
+  categoryId    String
+  name          String
+  pointsPerUnit Float
+  unitLabel     String       @default("kejadian")
+  createdAt     DateTime     @default(now())
+  event         Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category      Category     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  logs          PenaltyLog[]
+
+  @@index([eventId, categoryId])
+}
+
+model PenaltyLog {
+  id             String       @id @default(cuid())
+  eventId        String
+  categoryId     String
+  participantId  String
+  ruleId         String?
+  label          String
+  pointsPerUnit  Float
+  qty            Int          @default(1)
+  totalDeduction Float
+  note           String?
+  recordedBy     String
+  createdAt      DateTime     @default(now())
+  event          Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category       Category     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  participant    Participant  @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  rule           PenaltyRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, categoryId, participantId])
+}
+
+model AwardRule {
+  id          String   @id @default(cuid())
+  eventId     String
+  categoryId  String
+  name        String
+  sourceType  String
+  criteriaIds Json?
+  rankStart   Int      @default(1)
+  rankEnd     Int      @default(1)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@index([eventId, categoryId])
 }

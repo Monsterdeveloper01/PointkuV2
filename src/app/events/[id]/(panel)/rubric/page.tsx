@@ -55,9 +55,12 @@ export default async function EventRubricPage({
     ? parseEventRubricConfig(rubricEventModule.config)
     : null;
 
+  const rubricCategories = event.categories.filter(
+    (c) => c.format !== "BRACKET"
+  );
   const activeCategory =
-    event.categories.find((c) => c.id === requestedCategoryId) ??
-    event.categories[0] ??
+    rubricCategories.find((c) => c.id === requestedCategoryId) ??
+    rubricCategories[0] ??
     null;
 
   return (
@@ -89,18 +92,30 @@ export default async function EventRubricPage({
       ) : !activeCategory || !eventConfig ? (
         <Card>
           <CardHeader>
-            <CardTitle>Belum ada Jenjang / Divisi</CardTitle>
+            <CardTitle>
+              {event.categories.length === 0
+                ? "Belum ada Jenjang / Divisi"
+                : "Semua jenjang memakai format Bracket"}
+            </CardTitle>
             <CardDescription>
-              Tambahkan minimal 1 Jenjang (misal: SD, SMP, SMA/SMK, Umum)
-              sebelum mengatur rubrik penilaian.
+              {event.categories.length === 0
+                ? "Tambahkan minimal 1 Jenjang (misal: SD, SMP, SMA/SMK, Umum) sebelum mengatur rubrik penilaian."
+                : "Jenjang berformat Bracket (Sistem Gugur) tidak perlu mengisi kriteria rubrik. Ubah format jenjang ke 'Rubrik & Nilai' jika ingin memakai penilaian rubrik."}
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-wrap gap-2">
             <Button asChild size="sm">
               <Link href={`/events/${event.id}/categories`}>
-                Tambah Jenjang Sekarang
+                Atur Jenjang / Format
               </Link>
             </Button>
+            {event.categories.length > 0 ? (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/events/${event.id}/bracket`}>
+                  Buka Bagan &amp; Bracket
+                </Link>
+              </Button>
+            ) : null}
           </CardContent>
         </Card>
       ) : (
@@ -108,7 +123,7 @@ export default async function EventRubricPage({
           key={activeCategory.id}
           eventId={event.id}
           activeCategoryId={activeCategory.id}
-          categories={event.categories.map((cat) => ({
+          categories={rubricCategories.map((cat) => ({
             id: cat.id,
             name: cat.name,
             itemCount: countCategoryItems(

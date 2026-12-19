@@ -6,6 +6,8 @@ import { useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeft,
+  Award,
+  BookOpen,
   ClipboardCheck,
   ExternalLink,
   FileText,
@@ -15,6 +17,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MinusCircle,
   PlusCircle,
   Settings2,
   Trophy,
@@ -86,6 +89,13 @@ export function EventSidebarShell({
       count: sidebar.counts.judges,
     },
     {
+      label: "Juara & Peringkat",
+      href: `${basePath}/awards`,
+      icon: Award,
+      exact: false,
+      count: undefined as number | undefined,
+    },
+    {
       label: "Berita Acara & Export",
       href: `${basePath}/reports`,
       icon: FileText,
@@ -101,6 +111,12 @@ export function EventSidebarShell({
             label: "Rubrik & Bobot",
             href: `${basePath}/rubric`,
             icon: ClipboardCheck,
+            external: false,
+          },
+          {
+            label: "Penalti / Pengurangan",
+            href: `${basePath}/penalties`,
+            icon: MinusCircle,
             external: false,
           },
         ]
@@ -297,6 +313,18 @@ export function EventSidebarShell({
             <span className="flex items-center gap-2.5">
               <KeyRound className="size-4 text-[#D6000D]" />
               Portal Juri (PIN)
+            </span>
+            <ExternalLink className="size-3.5 text-muted-foreground" />
+          </Link>
+          <Link
+            href="/panduan"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm font-medium text-[#2B2F36]/80 transition-colors hover:bg-[#EEF2FA] hover:text-[#2B468B]"
+          >
+            <span className="flex items-center gap-2.5">
+              <BookOpen className="size-4 text-[#2B468B]" />
+              Panduan Pengguna
             </span>
             <ExternalLink className="size-3.5 text-muted-foreground" />
           </Link>

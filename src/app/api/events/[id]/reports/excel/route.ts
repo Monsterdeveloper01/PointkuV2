@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/core/auth/session";
 import { prisma } from "@/lib/prisma";
-import { aggregateLeaderboard } from "@/modules/leaderboard/aggregate";
+import { aggregateLeaderboardByCriteria } from "@/modules/leaderboard/criteria-aggregate";
 import {
   buildBracketRecapExcel,
   buildRubricRecapExcel,
@@ -129,10 +129,14 @@ export async function GET(
     });
     suffix = "bracket";
   } else {
-    const leaderboardRows = aggregateLeaderboard(participants, scores);
     const rubricConfig = getCategoryRubricConfig(
       event.modules[0]?.config,
       category.id
+    );
+    const leaderboardRows = aggregateLeaderboardByCriteria(
+      participants,
+      scores,
+      rubricConfig
     );
     buffer = await buildRubricRecapExcel({
       eventTitle: event.title,

@@ -68,6 +68,9 @@ export async function verifyActiveJudgeSession() {
       id: true,
       name: true,
       categoryIds: true,
+      criteriaAssignments: true,
+      canManagePenalty: true,
+      canManageBracket: true,
     },
   });
 

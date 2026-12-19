@@ -49,9 +49,12 @@ export default async function EventBracketPage({
   }
 
   const bracketEnabled = event.modules.length > 0;
+  const bracketCategories = event.categories.filter(
+    (c) => c.format === "BRACKET"
+  );
   const activeCategory =
-    event.categories.find((c) => c.id === requestedCategoryId) ??
-    event.categories[0] ??
+    bracketCategories.find((c) => c.id === requestedCategoryId) ??
+    bracketCategories[0] ??
     null;
 
   const [participants, matches] =
@@ -98,15 +101,21 @@ export default async function EventBracketPage({
       ) : !activeCategory ? (
         <Card>
           <CardHeader>
-            <CardTitle>Belum ada Jenjang / Divisi</CardTitle>
+            <CardTitle>
+              {event.categories.length === 0
+                ? "Belum ada Jenjang / Divisi"
+                : "Belum ada jenjang berformat Bracket"}
+            </CardTitle>
             <CardDescription>
-              Tambahkan jenjang terlebih dahulu sebelum membuat bagan turnamen.
+              {event.categories.length === 0
+                ? "Tambahkan jenjang terlebih dahulu sebelum membuat bagan turnamen."
+                : "Ubah kolom Format Lomba jenjang (misal: SD) menjadi 'Bracket (Sistem Gugur)' di menu Jenjang / Divisi."}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Button asChild size="sm">
               <Link href={`/events/${event.id}/categories`}>
-                Tambah Jenjang Sekarang
+                Atur Jenjang / Format
               </Link>
             </Button>
           </CardContent>
@@ -116,7 +125,7 @@ export default async function EventBracketPage({
           key={activeCategory.id}
           eventId={event.id}
           activeCategoryId={activeCategory.id}
-          categories={event.categories.map((c) => ({
+          categories={bracketCategories.map((c) => ({
             id: c.id,
             name: c.name,
             participantCount: c._count.participants,

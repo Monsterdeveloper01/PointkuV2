@@ -1,17 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound } from "lucide-react";
+import { ArrowRight, KeyRound, ShieldCheck, UserCheck } from "lucide-react";
 import { enterJudgePortalAction } from "@/app/juri/actions";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -36,58 +30,91 @@ export function JudgeLoginForm() {
   }
 
   return (
-    <Card className="mx-auto w-full max-w-md">
-      <CardHeader className="space-y-2">
-        <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <KeyRound className="size-5" />
+    <div className="w-full max-w-sm space-y-6">
+      <div className="space-y-1.5">
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-[#D6000D]/25 bg-[#FEF2F2] px-2.5 py-1 text-[11px] font-semibold text-[#B91C1C]">
+          <KeyRound className="size-3" />
+          Akses Cepat Tanpa Akun
         </div>
-        <CardTitle className="text-xl">Masuk Portal Juri</CardTitle>
-        <CardDescription>
-          Masukkan Kode PIN Event dan Nama Juri persis seperti yang didaftarkan
-          panitia di Master Juri.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="judge-pin">Kode PIN Event</Label>
-            <Input
-              id="judge-pin"
-              placeholder="Contoh: A7K9M2"
-              className="font-mono uppercase tracking-[0.15em]"
-              value={pin}
-              onChange={(e) => setPin(e.target.value.toUpperCase())}
-              disabled={isPending}
-              required
-            />
-          </div>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#2B2F36] sm:text-3xl">
+          Portal Juri &amp; Wasit
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Masukkan Kode PIN lomba dari panitia dan nama lengkap sesuai yang
+          terdaftar di <strong>Master Juri</strong>.
+        </p>
+      </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="judge-name">Nama Juri (sesuai Master Juri)</Label>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="judge-pin">Kode PIN Event</Label>
+          <Input
+            id="judge-pin"
+            placeholder="Contoh: A7K9M2"
+            className="h-11 bg-white font-mono text-base uppercase tracking-[0.2em]"
+            value={pin}
+            onChange={(e) => setPin(e.target.value.toUpperCase())}
+            disabled={isPending}
+            required
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="judge-name">Nama Juri / Wasit</Label>
+          <div className="relative">
             <Input
               id="judge-name"
-              placeholder="Contoh: Kapten Budi Santoso"
+              placeholder="Contoh: Budi Santoso"
+              className="h-11 bg-white pr-10"
               value={judgeName}
               onChange={(e) => setJudgeName(e.target.value)}
               disabled={isPending}
               required
             />
+            <UserCheck className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
           </div>
+        </div>
 
-          {error ? (
-            <p
-              role="alert"
-              className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-            >
-              {error}
-            </p>
-          ) : null}
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-lg border border-[#D6000D]/30 bg-[#FEF2F2] px-3 py-2.5 text-sm text-[#B91C1C]"
+          >
+            {error}
+          </p>
+        ) : null}
 
-          <Button type="submit" className="w-full" disabled={isPending}>
-            {isPending ? "Memverifikasi..." : "Masuk & Mulai Menilai"}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+        <Button
+          type="submit"
+          disabled={isPending}
+          className="h-11 w-full gap-2 bg-[#2B468B] text-sm font-semibold text-white shadow-sm transition-transform duration-150 hover:bg-[#233A73] active:scale-[0.98]"
+        >
+          {isPending ? "Memverifikasi..." : "Masuk & Mulai Menilai"}
+          <ArrowRight className="size-4" />
+        </Button>
+      </form>
+
+      <div className="space-y-3 border-t pt-5 text-sm">
+        <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+          <ShieldCheck className="size-3.5 text-[#2B468B]" />
+          Skor tersimpan langsung &amp; terverifikasi sesuai jenjang Anda.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs">
+          <Link
+            href="/leaderboard"
+            className="font-semibold text-[#D6000D] hover:underline"
+          >
+            Lihat Live Leaderboard
+          </Link>
+          <span className="text-muted-foreground">·</span>
+          <Link
+            href="/login"
+            className="font-semibold text-[#2B468B] hover:underline"
+          >
+            Masuk sebagai Panitia
+          </Link>
+        </div>
+      </div>
+    </div>
   );
 }

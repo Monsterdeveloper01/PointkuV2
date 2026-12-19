@@ -1,0 +1,278 @@
+export interface ManualSection {
+  id: string;
+  category: "Memulai" | "Modul Aktif" | "Portal & Laporan";
+  title: string;
+  badge?: string;
+  summary: string;
+  steps: {
+    heading: string;
+    detail: string;
+  }[];
+  tips?: string[];
+}
+
+export const USER_MANUAL_SECTIONS: ManualSection[] = [
+  {
+    id: "memulai",
+    category: "Memulai",
+    title: "1. Pendaftaran & Membuat Event",
+    badge: "Panitia",
+    summary:
+      "Mulai menggunakan PointKu dalam hitungan menit: pilih modul ala Odoo, buat akun panitia, lalu aktifkan event Anda.",
+    steps: [
+      {
+        heading: "Daftar Akun & Pilih Modul (/register)",
+        detail:
+          "Pada langkah pertama, pilih modul yang dibutuhkan (Rubrik & Bobot wajib termasuk, ditambah opsional Live Leaderboard atau Bagan & Bracket). Klik tombol Selengkapnya untuk melihat detail tiap modul. Lanjutkan mengisi data akun panitia.",
+      },
+      {
+        heading: "Isi Detail Event (/events/new)",
+        detail:
+          "Masukkan judul lomba, tanggal pelaksanaan (opsional), dan deskripsi singkat. Modul pilihan Anda otomatis tercentang dan total harga dihitung di sisi server.",
+      },
+      {
+        heading: "Aktifkan Event & Bagikan Kode PIN",
+        detail:
+          "Klik Bayar & Aktifkan Event (Simulasi) agar status event berubah menjadi AKTIF dan Kode PIN Juri langsung dibuat otomatis. Event yang berstatus Draf belum bisa dimasuki juri.",
+      },
+    ],
+    tips: [
+      "Tidak ada langganan bulanan — Anda hanya membayar sesuai modul yang diaktifkan pada setiap event.",
+      "Gunakan menu Dashboard (/dashboard) untuk berpindah antar event yang pernah Anda buat.",
+    ],
+  },
+  {
+    id: "jenjang-peserta-juri",
+    category: "Memulai",
+    title: "2. Jenjang, Peserta, dan Master Juri",
+    badge: "Core",
+    summary:
+      "Setiap lomba di PointKu dipisahkan secara ketat per Jenjang/Divisi agar data peserta, rubrik, dan peringkat tidak pernah tercampur.",
+    steps: [
+      {
+        heading: "Buat Jenjang / Divisi & Pilih Format Lomba",
+        detail:
+          "Buka menu Jenjang / Divisi di sidebar event. Gunakan tombol tambah cepat (SD, SMP, SMA/SMK, Umum) atau ketik nama divisi kustom. Bila modul Bracket aktif, pilih Format Lomba: 'Rubrik & Nilai' (otomatis tampil di Rubrik, Penalti, & Aturan Juara) atau 'Bracket (Sistem Gugur)' (otomatis fokus di Bagan & Bracket, tidak perlu mengisi kriteria rubrik).",
+      },
+      {
+        heading: "Tambahkan Peserta Lomba",
+        detail:
+          "Buka menu Peserta, pilih jenjang wajib, lalu isi kode urut unik (otomatis disarankan seperti P-001) dan nama peserta/tim. Gunakan tombol filter jenjang di atas tabel untuk mengecek daftar tiap divisi.",
+      },
+      {
+        heading: "Daftarkan Master Juri & Penugasan Kriteria",
+        detail:
+          "Buka menu Master Juri dan masukkan nama lengkap juri/wasit resmi. Pilih akses semua jenjang atau jenjang tertentu, lalu centang Kriteria Utama spesifik (misal: Juri 1 khusus PBB di SD & SMP). Klik ikon pensil kapan saja untuk mengedit penugasan juri.",
+      },
+    ],
+    tips: [
+      "Hanya nama yang terdaftar di Master Juri yang dapat masuk ke halaman /juri menggunakan Kode PIN event.",
+      "Jenjang yang masih memiliki peserta tidak bisa dihapus sebelum pesertanya dihapus terlebih dahulu.",
+    ],
+  },
+  {
+    id: "rubrik",
+    category: "Modul Aktif",
+    title: "3. Modul Rubrik & Bobot",
+    badge: "Wajib",
+    summary:
+      "Susun penilaian bertingkat (Kriteria Utama → Sub-Kriteria) yang berbeda untuk setiap jenjang, lengkap dengan duplikasi sekali klik.",
+    steps: [
+      {
+        heading: "Pilih Jenjang & Mode Perhitungan",
+        detail:
+          "Buka menu Rubrik & Bobot lalu pilih jenjang di bagian atas. Gunakan 'Pengali Nilai' (misal untuk LKBB/Paskibra: skor × pengali) atau 'Bobot Persen (100%)' (total semua sub-kriteria wajib tepat 100%).",
+      },
+      {
+        heading: "Susun Kriteria Utama & Sub-Kriteria",
+        detail:
+          "Buat Kriteria Utama (contoh: Gerakan di Tempat), lalu tambahkan Sub-Kriteria di dalamnya (contoh: Posisi Sempurna). Pilih tipe nilai: 'Predikat (Tiered)' dengan grup tombol angka (CUKUP 1–3, BAIK 4–6, SANGAT BAIK 7–9) atau 'Rentang (Range)' dengan batas nilai min–max.",
+      },
+      {
+        heading: "Duplikasi Semua ke Jenjang Lain",
+        detail:
+          "Jika rubrik antar jenjang mirip, klik tombol 'Duplikasi Semua ke Jenjang Lain' di kartu Mode Perhitungan. Centang satu atau beberapa jenjang tujuan untuk menyalin seluruh kriteria sekaligus, lalu sesuaikan seperlunya.",
+      },
+      {
+        heading: "Pengurangan Nilai / Penalti (Bawaan Rubrik)",
+        detail:
+          "Buka menu Penalti / Pengurangan di sidebar untuk membuat Master Preset Pelanggaran per jenjang (contoh: melewati garis batas −10/kejadian) dan mencatat pengurangan nilai peserta baik lewat preset maupun input manual (catatan wajib). Klik 'Duplikasi ke Jenjang Lain' untuk menyalin semua preset sekaligus. Data penalti disimpan terpisah dari nilai juri sehingga tidak ikut terbagi rata-rata jumlah juri.",
+      },
+    ],
+    tips: [
+      "Total skor berbobot selalu dihitung ulang di sisi server agar bebas dari kesalahan hitung.",
+      "Auto-save aktif otomatis saat perubahan sudah lengkap dan valid; tombol Simpan Rubrik tetap tersedia jika ingin menyimpan segera.",
+      "Saat menambah Sub-Kriteria baru, grup predikat dan angka otomatis menyalin dari item di atasnya. Saat menambah Predikat baru, angka otomatis berlanjut tanpa duplikat.",
+    ],
+  },
+  {
+    id: "bracket",
+    category: "Modul Aktif",
+    title: "4. Modul Bagan & Bracket Turnamen",
+    badge: "Rp10.000",
+    summary:
+      "Buat bagan sistem gugur dengan Drag & Drop, skala fleksibel, BYE otomatis, dan input skor langsung dari HP wasit.",
+    steps: [
+      {
+        heading: "Atur Bagan (Drag & Drop / Otomatis)",
+        detail:
+          "Buka menu Bagan & Bracket lalu pilih jenjang. Gunakan 'Atur Bagan (Drag & Drop)' untuk menarik peserta langsung ke slot Laga #1 Slot A/B (di HP bisa klik peserta lalu klik slot). Tersedia pula tombol cepat Urut Kode Otomatis dan Acak Otomatis.",
+      },
+      {
+        heading: "Skala & Proteksi Kesalahan",
+        detail:
+          "Pilih skala bagan (4, 8, 16, atau 32 slot). Sistem otomatis memblokir penyimpanan jika masih ada peserta belum masuk, terjadi duplikasi, atau ada laga kosong (Kosong vs Kosong). Laga yang hanya berisi 1 tim otomatis menjadi BYE dan langsung lolos ke Babak 2.",
+      },
+      {
+        heading: "Input Skor oleh Panitia atau Wasit Bracket",
+        detail:
+          "Panitia dapat langsung mengubah skor (+/−) dan klik Tetapkan Pemenang di halaman Bagan & Bracket (/events/[id]/bracket). Jika ingin menugaskan wasit di lapangan lewat /juri, centang izin 'Wasit / Operator Bracket' di Master Juri. Juri rubrik biasa tidak akan melihat tab Bracket. Pemenang otomatis melaju ke babak berikutnya dan tersambung ke Juara & Peringkat serta Berita Acara A4.",
+      },
+    ],
+    tips: [
+      "Buka tombol 'Tampilan Publik' untuk membagikan bagan langsung ke peserta atau layar proyektor.",
+      "Tombol Reset Bagan dilindungi pop-up konfirmasi agar bagan tidak terhapus tidak sengaja.",
+    ],
+  },
+  {
+    id: "leaderboard",
+    category: "Modul Aktif",
+    title: "5. Live Leaderboard & Mode Proyektor",
+    badge: "Rp5.000",
+    summary:
+      "Tampilkan peringkat sementara atau bagan turnamen secara langsung ke publik dengan kontrol jadwal buka dan Mode Proyektor 16:9.",
+    steps: [
+      {
+        heading: "Atur Akses Publik & Jadwal",
+        detail:
+          "Di menu Atur Leaderboard, panitia bisa mematikan/menyalakan tampilan publik (ON/OFF) serta menentukan 'Jadwal Buka Otomatis'. Event yang disembunyikan tidak akan muncul di halaman publik /leaderboard.",
+      },
+      {
+        heading: "Halaman Publik Pilih Lomba (/leaderboard)",
+        detail:
+          "Penonton dan peserta cukup membuka /leaderboard lalu mencari nama lomba atau organisasi untuk melihat peringkat tiap jenjang yang sudah dipisahkan.",
+      },
+      {
+        heading: "Auto-Refresh & Mode Proyektor",
+        detail:
+          "Halaman leaderboard dan tampilan publik bracket otomatis memuat ulang skor setiap 12 detik (dan berhenti sementara jika tab browser tidak aktif). Klik 'Mode Proyektor' untuk tampilan layar penuh kontras tinggi (dark broadcast 16:9) yang pas di layar LED panggung.",
+      },
+    ],
+    tips: [
+      "Pada Mode Proyektor untuk Bagan Turnamen dengan 16+ tim, bagan otomatis menggunakan layout simetris kiri-kanan bertemu di Final tengah.",
+      "Panitia pemilik event tetap bisa melihat leaderboard dalam 'Mode Pratinjau Panitia' meski akses publik sedang ditutup.",
+    ],
+  },
+  {
+    id: "portal-juri",
+    category: "Portal & Laporan",
+    title: "6. Portal Juri (/juri)",
+    badge: "Tanpa Login",
+    summary:
+      "Portal khusus dewan juri tanpa navbar publik dengan alur 3 langkah yang bersih dan cepat: Masuk PIN → Pilih Peserta → Isi Nilai.",
+    steps: [
+      {
+        heading: "Langkah 1 — Masuk dengan PIN & Nama (/juri)",
+        detail:
+          "Buka /juri di HP atau tablet. Ketik Kode PIN 6 karakter dari panitia dan nama lengkap sesuai yang terdaftar di menu Master Juri (tidak peka huruf besar/kecil).",
+      },
+      {
+        heading: "Langkah 2 — Pilih Peserta",
+        detail:
+          "Setelah masuk, juri diarahkan ke halaman daftar peserta sesuai jenjang yang ditugaskan. Gunakan tab jenjang, kolom pencarian, atau filter Belum Dinilai/Sudah Dinilai, lalu ketuk kartu peserta untuk membuka form nilai.",
+      },
+      {
+        heading: "Langkah 3 — Isi Nilai & Lanjut Berikutnya",
+        detail:
+          "Halaman pengisian nilai hanya menampilkan Kriteria Utama yang ditugaskan kepada juri tersebut. Ketuk tombol predikat atau geser slider, tambahkan catatan bila perlu, lalu tekan Simpan Nilai atau Simpan & Berikutnya untuk langsung lanjut ke peserta selanjutnya. Nilai antar juri di kriteria berbeda otomatis digabung tanpa saling menimpa.",
+      },
+      {
+        heading: "Pengawas Penalti di Portal Juri",
+        detail:
+          "Jika panitia mencentang 'Pengawas Pengurangan Nilai (Penalti)' pada Master Juri, juri tersebut akan melihat tab Input Penalti di /juri (atau langsung terbuka ke form penalti bila tidak memegang kriteria rubrik).",
+      },
+    ],
+  },
+  {
+    id: "berita-acara",
+    category: "Portal & Laporan",
+    title: "7. Berita Acara & Export Excel (Gratis)",
+    badge: "Bawaan Core",
+    summary:
+      "Setiap event otomatis mendapatkan fitur cetak Berita Acara resmi ukuran A4 dan export rekap Excel (.xlsx) rapi tanpa biaya tambahan.",
+    steps: [
+      {
+        heading: "Buka Menu Berita Acara & Export",
+        detail:
+          "Pilih menu Berita Acara & Export di sidebar event (/events/[id]/reports), lalu pilih jenjang yang ingin dicetak atau diunduh.",
+      },
+      {
+        heading: "Export Excel (.xlsx)",
+        detail:
+          "Klik 'Export Excel (.xlsx)' untuk mengunduh tabel resmi berformat rapi (kop Navy, border, zebra striping, lebar kolom pas). Untuk rubrik tersedia 2 sheet: 'Peringkat Resmi' dan 'Rincian per Juri'.",
+      },
+      {
+        heading: "Cetak Berita Acara (PDF)",
+        detail:
+          "Klik 'Cetak Berita Acara (PDF)' untuk mencetak dokumen ukuran A4 berisi kop resmi, nomor surat, narasi resmi, tabel hasil/juara, dan kolom tanda tangan otomatis dari Master Juri + Ketua Panitia.",
+      },
+    ],
+    tips: [
+      "Di jendela Print Chrome/Edge, matikan centang 'Headers and footers' agar tanggal dan URL localhost tidak ikut tercetak di tepi kertas.",
+    ],
+  },
+  {
+    id: "juara-peringkat",
+    category: "Portal & Laporan",
+    title: "8. Pengaturan Juara & Peringkat (Gratis)",
+    badge: "Bawaan Core",
+    summary:
+      "Rakit daftar gelar juara secara bebas per jenjang (Juara Umum, Utama 1–3, Harapan 1–3, Juara Kostum, dll.) yang otomatis terhubung ke rubrik dan penalti.",
+    steps: [
+      {
+        heading: "Buka Menu Juara & Peringkat",
+        detail:
+          "Pilih menu Juara & Peringkat di sidebar event (/events/[id]/awards), lalu pilih jenjang yang ingin diatur.",
+      },
+      {
+        heading: "Atur Gelar, Sumber Nilai, & Rentang Rank",
+        detail:
+          "Pilih sumber nilai: Nilai Akhir (setelah penalti), Nilai Murni (sebelum penalti), atau Kriteria Khusus (centang Kriteria Utama tertentu). Isi rentang peringkat (misal 1–3 untuk Utama 1–3, 4–6 untuk Harapan 1–3) dan Urutan Tampil (angka kecil tampil paling atas). Gunakan 'Duplikasi ke Jenjang Lain' untuk menyalin aturan juara ke divisi lain sekaligus.",
+      },
+      {
+        heading: "Preview Otomatis, Leaderboard, & Berita Acara",
+        detail:
+          "Daftar pemenang otomatis muncul di bawah form lengkap dengan penanda 'Seri' bila nilai sama. Hasil ini juga langsung tampil di tab 'Rekap Juara & Gelar' Leaderboard serta tabel resmi Berita Acara A4 dan CSV.",
+      },
+    ],
+    tips: [
+      "Fitur ini termasuk bawaan Core — tidak memerlukan modul berbayar tambahan.",
+      "Jika ada nilai seri, sistem mengurutkan berdasarkan Nilai Akhir lalu kode peserta.",
+    ],
+  },
+  {
+    id: "addon-modul",
+    category: "Portal & Laporan",
+    title: "9. Tambah Modul (Add-on) di Tengah Event",
+    badge: "Fleksibel",
+    summary:
+      "Butuh modul tambahan seperti Bagan & Bracket atau Live Leaderboard saat acara sudah berjalan? Aktifkan langsung tanpa mengganggu lomba.",
+    steps: [
+      {
+        heading: "Buka Tambah Modul",
+        detail:
+          "Dari sidebar atau halaman Ringkasan event, klik 'Tambah Modul' (/events/[id]/modules/add).",
+      },
+      {
+        heading: "Pilih & Checkout Add-on",
+        detail:
+          "Pilih modul tambahan yang belum aktif (biaya yang dihitung hanya untuk modul baru saja). Klik 'Bayar & Aktifkan Modul (Simulasi)' untuk mengaktifkan seketika.",
+      },
+      {
+        heading: "Langsung Siap Dipakai",
+        detail:
+          "Menu modul baru langsung muncul di sidebar panitia, dan juri cukup me-refresh halaman /juri dengan PIN yang sama. Status event, peserta, dan seluruh nilai tetap aman.",
+      },
+    ],
+  },
+];

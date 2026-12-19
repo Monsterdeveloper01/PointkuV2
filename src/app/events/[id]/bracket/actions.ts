@@ -9,6 +9,11 @@ import {
   generateSingleEliminationMatches,
   validateBracketSlots,
 } from "@/modules/bracket/generate";
+import {
+  completeMatchAndAdvance,
+  parseMatchScore,
+  saveLiveMatchScore,
+} from "@/modules/bracket/match-update";
 import type { BracketSeedMode } from "@/modules/bracket/types";
 
 async function assertOwnedBracketEvent(eventId: string) {
@@ -41,7 +46,7 @@ async function assertOwnedBracketEvent(eventId: string) {
       error: "Modul Bagan & Bracket Turnamen tidak aktif pada event ini.",
     };
   }
-  return { ok: true as const };
+  return { ok: true as const, user };
 }
 
 function revalidateBracketPaths(eventId: string) {
@@ -283,5 +288,67 @@ export async function generateCustomSlotsBracketAction(
   } catch (error) {
     console.error("generateCustomSlotsBracketAction error:", error);
     return { ok: false, error: "Gagal menyimpan bagan kustom." };
+  }
+}
+
+export async function updateBracketMatchScoreAsOwnerAction(
+  eventId: string,
+  input: { matchId: string; scoreA: unknown; scoreB: unknown }
+): Promise<ActionResult> {
+  const cleanEventId = eventId.trim();
+  const scoreA = parseMatchScore(input.scoreA);
+  const scoreB = parseMatchScore(input.scoreB);
+  if (!cleanEventId || scoreA === null || scoreB === null) {
+    return { ok: false, error: "Skor harus bilangan bulat 0–9.999." };
+  }
+
+  try {
+    const authCheck = await assertOwnedBracketEvent(cleanEventId);
+    if (!authCheck.ok) return authCheck;
+
+    return await saveLiveMatchScore({
+      eventId: cleanEventId,
+      matchId: input.matchId.trim(),
+      scoreA,
+      scoreB,
+      updatedBy: authCheck.user.name || "Panitia",
+    });
+  } catch (error) {
+    console.error("updateBracketMatchScoreAsOwnerAction error:", error);
+    return { ok: false, error: "Gagal menyimpan skor pertandingan." };
+  }
+}
+
+export async function finishBracketMatchAsOwnerAction(
+  eventId: string,
+  input: {
+    matchId: string;
+    scoreA: unknown;
+    scoreB: unknown;
+    winnerId: string;
+  }
+): Promise<ActionResult> {
+  const cleanEventId = eventId.trim();
+  const scoreA = parseMatchScore(input.scoreA);
+  const scoreB = parseMatchScore(input.scoreB);
+  if (!cleanEventId || scoreA === null || scoreB === null) {
+    return { ok: false, error: "Skor harus bilangan bulat 0–9.999." };
+  }
+
+  try {
+    const authCheck = await assertOwnedBracketEvent(cleanEventId);
+    if (!authCheck.ok) return authCheck;
+
+    return await completeMatchAndAdvance({
+      eventId: cleanEventId,
+      matchId: input.matchId.trim(),
+      scoreA,
+      scoreB,
+      winnerId: input.winnerId.trim(),
+      updatedBy: authCheck.user.name || "Panitia",
+    });
+  } catch (error) {
+    console.error("finishBracketMatchAsOwnerAction error:", error);
+    return { ok: false, error: "Gagal menetapkan pemenang pertandingan." };
   }
 }

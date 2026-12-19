@@ -1,14 +1,26 @@
+import Image from "next/image";
+import {
+  CheckCircle2,
+  ClipboardCheck,
+  ShieldCheck,
+  SlidersHorizontal,
+} from "lucide-react";
 import {
   JudgeBracketPanel,
   type JudgeBracketMatchItem,
 } from "@/components/judge-bracket-panel";
+import { JudgeHeader } from "@/components/judge-header";
 import { JudgeLoginForm } from "@/components/judge-login-form";
-import { JudgeModeTabs } from "@/components/judge-portal-tabs";
 import {
-  JudgeScoringPanel,
-  type JudgeParticipantView,
-} from "@/components/judge-scoring-panel";
-import { canJudgeAccessCategory } from "@/core/judge-auth";
+  JudgeParticipantPicker,
+  type JudgePickerParticipant,
+} from "@/components/judge-participant-picker";
+import { JudgePenaltyPanel } from "@/components/judge-penalty-panel";
+import { JudgeRubricPenaltyTabs } from "@/components/judge-rubric-penalty-tabs";
+import {
+  canJudgeAccessCategory,
+  canJudgeAccessSection,
+} from "@/core/judge-auth";
 import { verifyActiveJudgeSession } from "@/core/judge-auth/session";
 import { prisma } from "@/lib/prisma";
 import { parseEventRubricConfig } from "@/modules/rubric/validation";
@@ -18,14 +30,88 @@ export const dynamic = "force-dynamic";
 export default async function JudgePortalPage() {
   const verified = await verifyActiveJudgeSession();
 
+  // Page 1: Login Juri (dedicated full-screen layout without public navbar)
   if (!verified) {
     return (
-      <main className="mx-auto flex w-full max-w-5xl flex-col px-4 py-12 sm:px-6">
-        <JudgeLoginForm />
+      <main className="grid min-h-screen lg:grid-cols-12">
+        {/* Left Brand Showcase Panel */}
+        <section className="relative hidden flex-col justify-between overflow-hidden bg-[#1F356E] p-10 text-white lg:col-span-6 lg:flex xl:p-14">
+          <div
+            className="pointer-events-none absolute inset-0 opacity-[0.08]"
+            style={{
+              backgroundImage:
+                "radial-gradient(circle at 1px 1px, white 1px, transparent 0)",
+              backgroundSize: "24px 24px",
+            }}
+          />
+          <div className="pointer-events-none absolute -right-24 -bottom-24 size-80 rounded-full bg-[#D6000D]/25 blur-3xl" />
+
+          <div className="relative z-10 flex items-center gap-3">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-white p-1.5 shadow-sm">
+              <Image
+                src="/brand/icon-favicon.png"
+                alt="PointKu"
+                width={28}
+                height={28}
+                className="size-7 object-contain"
+              />
+            </div>
+            <span className="text-xl font-bold tracking-tight">PointKu</span>
+          </div>
+
+          <div className="relative z-10 max-w-md space-y-6">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/90 ring-1 ring-white/15">
+              <span className="size-2 rounded-full bg-[#D6000D]" />
+              Portal Resmi Dewan Juri
+            </div>
+
+            <h2 className="text-3xl leading-tight font-extrabold tracking-tight xl:text-4xl">
+              Nilai langsung dari HP, cepat, rapi, dan bebas salah hitung.
+            </h2>
+
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/10 backdrop-blur-xs">
+                <div className="flex size-9 items-center justify-center rounded-lg bg-white text-[#2B468B]">
+                  <ClipboardCheck className="size-5" />
+                </div>
+                <p className="mt-3 text-sm font-semibold">Penilaian Rubrik</p>
+                <p className="mt-0.5 text-xs text-white/70">
+                  Tombol predikat &amp; slider cepat
+                </p>
+              </div>
+              <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/10 backdrop-blur-xs">
+                <div className="flex size-9 items-center justify-center rounded-lg bg-[#D6000D] text-white">
+                  <SlidersHorizontal className="size-5" />
+                </div>
+                <p className="mt-3 text-sm font-semibold">Fokus per Kriteria</p>
+                <p className="mt-0.5 text-xs text-white/70">
+                  Sesuai penugasan Master Juri
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="relative z-10 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-white/75">
+            <span className="flex items-center gap-1.5">
+              <ShieldCheck className="size-4 text-white" />
+              Diverifikasi Master Juri
+            </span>
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="size-4 text-white" />
+              Tanpa perlu daftar akun
+            </span>
+          </div>
+        </section>
+
+        {/* Right Judge Login Form Panel */}
+        <section className="flex flex-col items-center justify-center bg-white px-6 py-12 sm:px-10 lg:col-span-6">
+          <JudgeLoginForm />
+        </section>
       </main>
     );
   }
 
+  // Page 2: Pilih Peserta (dedicated JudgeHeader)
   const [allCategories, eventModules, existingScores] = await Promise.all([
     prisma.category.findMany({
       where: { eventId: verified.event.id },
@@ -48,7 +134,6 @@ export default async function JudgePortalPage() {
       orderBy: { createdAt: "desc" },
       select: {
         participantId: true,
-        scoreData: true,
         totalScore: true,
       },
     }),
@@ -65,25 +150,87 @@ export default async function JudgePortalPage() {
     canJudgeAccessCategory(verified.judge.categoryIds, cat.id)
   );
   const allowedCategoryIds = allowedCategories.map((c) => c.id);
-  const categoryNameMap = new Map(allowedCategories.map((c) => [c.id, c.name]));
 
-  const [participants, rawMatches] =
+  const participants =
+    allowedCategoryIds.length > 0
+      ? await prisma.participant.findMany({
+          where: {
+            eventId: verified.event.id,
+            categoryId: { in: allowedCategoryIds },
+          },
+          orderBy: [{ category: { name: "asc" } }, { code: "asc" }],
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            category: { select: { id: true, name: true } },
+          },
+        })
+      : [];
+
+  const latestScoreByParticipant = new Map<string, number>();
+  for (const row of existingScores) {
+    if (!latestScoreByParticipant.has(row.participantId)) {
+      latestScoreByParticipant.set(row.participantId, Number(row.totalScore));
+    }
+  }
+
+  const eventRubricConfig = rubricEventModule
+    ? parseEventRubricConfig(rubricEventModule.config)
+    : null;
+
+  const categorySummaries = allowedCategories.map((cat) => {
+    const cfg = eventRubricConfig?.byCategory[cat.id];
+    const assignedCount = cfg
+      ? cfg.sections.filter((sec) =>
+          canJudgeAccessSection(
+            verified.judge.criteriaAssignments,
+            cat.id,
+            sec.id
+          )
+        ).length
+      : 0;
+    return {
+      id: cat.id,
+      name: cat.name,
+      hasRubric: assignedCount > 0,
+    };
+  });
+
+  const hasAnyAssignedRubric = categorySummaries.some((c) => c.hasRubric);
+  const canUsePenalty =
+    Boolean(rubricEventModule) && Boolean(verified.judge.canManagePenalty);
+  const canUseBracket =
+    Boolean(bracketEventModule) && Boolean(verified.judge.canManageBracket);
+
+  const [penaltyRules, judgePenaltyLogs, rawMatches] =
     allowedCategoryIds.length > 0
       ? await Promise.all([
-          prisma.participant.findMany({
-            where: {
-              eventId: verified.event.id,
-              categoryId: { in: allowedCategoryIds },
-            },
-            orderBy: [{ category: { name: "asc" } }, { code: "asc" }],
-            select: {
-              id: true,
-              name: true,
-              code: true,
-              category: { select: { id: true, name: true } },
-            },
-          }),
-          bracketEventModule
+          canUsePenalty
+            ? prisma.penaltyRule.findMany({
+                where: {
+                  eventId: verified.event.id,
+                  categoryId: { in: allowedCategoryIds },
+                },
+                orderBy: { createdAt: "asc" },
+              })
+            : Promise.resolve([]),
+          canUsePenalty
+            ? prisma.penaltyLog.findMany({
+                where: {
+                  eventId: verified.event.id,
+                  categoryId: { in: allowedCategoryIds },
+                  recordedBy: verified.judge.name,
+                },
+                orderBy: { createdAt: "desc" },
+                take: 30,
+                include: {
+                  category: { select: { name: true } },
+                  participant: { select: { code: true, name: true } },
+                },
+              })
+            : Promise.resolve([]),
+          canUseBracket
             ? prisma.match.findMany({
                 where: {
                   eventId: verified.event.id,
@@ -97,57 +244,14 @@ export default async function JudgePortalPage() {
               })
             : Promise.resolve([]),
         ])
-      : [[], []];
+      : [[], [], []];
 
-  const latestByParticipant = new Map<
-    string,
-    { totalScore: number; scores: Record<string, number>; notes: string }
-  >();
-
-  for (const row of existingScores) {
-    if (latestByParticipant.has(row.participantId)) continue;
-    const rawData =
-      row.scoreData && typeof row.scoreData === "object"
-        ? (row.scoreData as Record<string, unknown>)
-        : {};
-    const rawScores =
-      rawData.scores && typeof rawData.scores === "object"
-        ? (rawData.scores as Record<string, unknown>)
-        : {};
-    const scores: Record<string, number> = {};
-    for (const [key, value] of Object.entries(rawScores)) {
-      const numeric = Number(value);
-      if (Number.isFinite(numeric)) {
-        scores[key] = numeric;
-      }
-    }
-
-    latestByParticipant.set(row.participantId, {
-      totalScore: Number(row.totalScore),
-      scores,
-      notes: typeof rawData.notes === "string" ? rawData.notes : "",
-    });
-  }
-
-  const participantViews: JudgeParticipantView[] = participants.map((p) => ({
-    id: p.id,
-    name: p.name,
-    code: p.code,
-    categoryId: p.category.id,
-    categoryName: p.category.name,
-    existingScore: latestByParticipant.get(p.id) ?? null,
-  }));
-
-  const eventRubricConfig = rubricEventModule
-    ? parseEventRubricConfig(rubricEventModule.config)
-    : null;
-
+  const categoryNameMap = new Map(allowedCategories.map((c) => [c.id, c.name]));
   const maxRoundByCategory = new Map<string, number>();
   for (const m of rawMatches) {
     const cur = maxRoundByCategory.get(m.categoryId) ?? 0;
     if (m.round > cur) maxRoundByCategory.set(m.categoryId, m.round);
   }
-
   const bracketMatches: JudgeBracketMatchItem[] = rawMatches.map((m) => ({
     id: m.id,
     round: m.round,
@@ -167,18 +271,55 @@ export default async function JudgePortalPage() {
     totalRounds: maxRoundByCategory.get(m.categoryId) ?? m.round,
   }));
 
+  const pickerParticipants: JudgePickerParticipant[] = participants.map((p) => ({
+    id: p.id,
+    name: p.name,
+    code: p.code,
+    categoryId: p.category.id,
+    categoryName: p.category.name,
+    score: latestScoreByParticipant.get(p.id) ?? null,
+  }));
+
   const rubricPanel = (
-    <JudgeScoringPanel
+    <JudgeParticipantPicker
       eventTitle={verified.event.title}
       judgeName={verified.judge.name}
       rubricEnabled={Boolean(rubricEventModule)}
-      allowedCategories={allowedCategories}
-      rubricByCategory={eventRubricConfig?.byCategory ?? {}}
-      participants={participantViews}
+      allowedCategories={categorySummaries}
+      participants={pickerParticipants}
     />
   );
 
-  const bracketPanel = (
+  const penaltyPanel = canUsePenalty ? (
+    <JudgePenaltyPanel
+      categories={allowedCategories}
+      participants={participants.map((p) => ({
+        id: p.id,
+        categoryId: p.category.id,
+        code: p.code,
+        name: p.name,
+      }))}
+      rules={penaltyRules.map((r) => ({
+        id: r.id,
+        categoryId: r.categoryId,
+        name: r.name,
+        pointsPerUnit: r.pointsPerUnit,
+        unitLabel: r.unitLabel,
+      }))}
+      recentLogs={judgePenaltyLogs.map((l) => ({
+        id: l.id,
+        categoryName: l.category.name,
+        participantCode: l.participant.code,
+        participantName: l.participant.name,
+        label: l.label,
+        qty: l.qty,
+        totalDeduction: l.totalDeduction,
+        note: l.note,
+      }))}
+    />
+  ) : null;
+
+  const bracketPanel = canUseBracket ? (
     <JudgeBracketPanel
       matches={bracketMatches}
       participants={participants.map((p) => ({
@@ -187,24 +328,27 @@ export default async function JudgePortalPage() {
         code: p.code,
       }))}
     />
-  );
+  ) : null;
+
+  const showTabs = canUsePenalty || canUseBracket;
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
-      {bracketEventModule ? (
-        <JudgeModeTabs
-          rubricPanel={rubricPanel}
-          bracketPanel={bracketPanel}
-          bracketMatchCount={
-            bracketMatches.filter(
-              (m) =>
-                m.status !== "FINISHED" && m.participantAId && m.participantBId
-            ).length
-          }
-        />
-      ) : (
-        rubricPanel
-      )}
-    </main>
+    <div className="min-h-screen bg-[#F8FAFC]">
+      <JudgeHeader
+        eventTitle={verified.event.title}
+        judgeName={verified.judge.name}
+      />
+      <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+        {showTabs ? (
+          <JudgeRubricPenaltyTabs
+            rubricPanel={hasAnyAssignedRubric ? rubricPanel : undefined}
+            penaltyPanel={penaltyPanel ?? undefined}
+            bracketPanel={bracketPanel ?? undefined}
+          />
+        ) : (
+          rubricPanel
+        )}
+      </main>
+    </div>
   );
 }
