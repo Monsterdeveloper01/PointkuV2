@@ -1,0 +1,25 @@
+import type { MetadataRoute } from "next";
+
+const SITE_URL = "https://pointku.my.id";
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: [
+      {
+        userAgent: "*",
+        allow: ["/", "/leaderboard", "/panduan"],
+        disallow: [
+          "/api/",
+          "/juri",
+          "/events/",
+          "/dashboard/",
+          "/login",
+          "/register",
+          "/onboarding/",
+        ],
+      },
+    ],
+    sitemap: `${SITE_URL}/sitemap.xml`,
+    host: SITE_URL,
+  };
+}

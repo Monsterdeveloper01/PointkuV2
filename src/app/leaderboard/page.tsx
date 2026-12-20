@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Trophy } from "lucide-react";
 import {
   LeaderboardEventPicker,
@@ -8,6 +9,15 @@ import { prisma } from "@/lib/prisma";
 import { getLeaderboardPublicState } from "@/modules/leaderboard/visibility";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Live Leaderboard Lomba",
+  description:
+    "Pantau peringkat lomba Paskibra/LKBB, skor juri, dan bagan bracket turnamen secara real-time di Live Leaderboard Pointku.",
+  alternates: {
+    canonical: "/leaderboard",
+  },
+};
 
 export default async function PublicLeaderboardHubPage() {
   const now = new Date();

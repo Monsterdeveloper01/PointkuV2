@@ -11,10 +11,50 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   display: "swap",
 });
 
+const SITE_URL = "https://pointku.my.id";
+const DEFAULT_TITLE = "Pointku — Aplikasi Penilaian Lomba Paskibra, LKBB & Turnamen";
+const DEFAULT_DESCRIPTION =
+  "Platform penilaian lomba modular untuk Paskibra/LKBB, sekolah, dan turnamen: rubrik & bobot kustom, pengurangan nilai/penalti terpisah, Live Leaderboard proyektor, Berita Acara A4 otomatis, dan bagan bracket sistem gugur.";
+
 export const metadata: Metadata = {
-  title: "Pointku — Platform Penilaian Lomba Modular",
-  description:
-    "Platform penilaian lomba modular ala Odoo dengan model pay-per-event (à la carte).",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: DEFAULT_TITLE,
+    template: "%s | Pointku",
+  },
+  description: DEFAULT_DESCRIPTION,
+  applicationName: "Pointku",
+  keywords: [
+    "aplikasi penilaian lomba",
+    "penilaian paskibra",
+    "penilaian LKBB",
+    "rubrik penilaian lomba",
+    "live leaderboard lomba",
+    "berita acara lomba otomatis",
+    "bracket turnamen sistem gugur",
+    "software juri lomba",
+    "pengurangan nilai penalti lomba",
+  ],
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "id_ID",
+    url: SITE_URL,
+    siteName: "Pointku",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export const viewport: Viewport = {

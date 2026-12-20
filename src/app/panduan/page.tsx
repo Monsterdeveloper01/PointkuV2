@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BookOpen, CheckCircle2, Lightbulb } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -5,6 +6,15 @@ import { Button } from "@/components/ui/button";
 import { USER_MANUAL_SECTIONS } from "@/data/user-manual";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Panduan Pengguna",
+  description:
+    "Panduan lengkap penggunaan Pointku untuk panitia, dewan juri, pengawas penalti, dan wasit bracket turnamen.",
+  alternates: {
+    canonical: "/panduan",
+  },
+};
 
 export default function UserManualPage() {
   const groups = ["Memulai", "Modul Aktif", "Portal & Laporan"] as const;

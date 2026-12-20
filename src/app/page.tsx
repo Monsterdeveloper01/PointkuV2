@@ -20,6 +20,85 @@ import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
+const HOME_FAQS = [
+  {
+    question: "Bagaimana cara menilai lomba Paskibra atau LKBB di Pointku?",
+    answer:
+      "Buat jenjang (SD, SMP, SMA/SMK, atau Umum), susun Kriteria Utama dan Sub-Kriteria di modul Rubrik & Bobot, lalu bagikan Kode PIN 6 karakter agar juri menilai langsung dari HP.",
+  },
+  {
+    question: "Apakah juri bisa dibagi khusus per kriteria penilaian?",
+    answer:
+      "Ya, di menu Master Juri panitia dapat menugaskan setiap juri ke jenjang dan Kriteria Utama tertentu saja. Nilai antar juri otomatis digabung dan dirata-rata per sub-kriteria tanpa saling menimpa.",
+  },
+  {
+    question: "Bagaimana pencatatan pengurangan nilai atau penalti agar tidak terbagi rata-rata?",
+    answer:
+      "Pointku menyimpan data penalti secara terpisah dari tabel nilai juri melalui menu Penalti / Pengurangan. Nilai akhir peserta otomatis dihitung dari Nilai Murni dikurangi total potongan penalti.",
+  },
+  {
+    question: "Apakah Berita Acara resmi dan rekap Excel bisa dicetak otomatis?",
+    answer:
+      "Setiap event sudah mendapatkan fitur cetak Berita Acara ukuran A4 lengkap dengan kolom tanda tangan Dewan Juri serta export rekap Excel (.xlsx) dan CSV tanpa biaya tambahan.",
+  },
+  {
+    question: "Bagaimana cara kerja Live Leaderboard dan Mode Proyektor?",
+    answer:
+      "Penonton cukup membuka halaman Live Leaderboard untuk memantau peringkat yang diperbarui otomatis setiap 12 detik. Panitia bisa membuka/menutup akses publik dan mengaktifkan Mode Proyektor 16:9 untuk layar panggung.",
+  },
+  {
+    question: "Bagaimana cara menggunakan fitur Bagan & Bracket sistem gugur?",
+    answer:
+      "Aktifkan add-on Bagan & Bracket Turnamen (Rp10.000/event) lalu atur format jenjang ke Bracket. Panitia bisa menyusun bagan dengan Drag & Drop, mengisi skor langsung atau lewat Wasit Bracket, dan pemenang otomatis melaju hingga Final.",
+  },
+] as const;
+
+const SOFTWARE_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Pointku",
+  url: "https://pointku.my.id",
+  operatingSystem: "Web",
+  applicationCategory: "BusinessApplication",
+  areaServed: "ID",
+  inLanguage: "id-ID",
+  description:
+    "Platform penilaian lomba modular berbasis web untuk Paskibra/LKBB, sekolah, dan turnamen sistem gugur dengan rubrik kustom, penalti terpisah, Live Leaderboard proyektor, dan Berita Acara A4 otomatis.",
+  offers: [
+    {
+      "@type": "Offer",
+      name: "Modul Rubrik & Bobot (termasuk Penalti, Juara & Berita Acara Core)",
+      price: "50000",
+      priceCurrency: "IDR",
+    },
+    {
+      "@type": "Offer",
+      name: "Add-on Live Leaderboard & Mode Proyektor",
+      price: "5000",
+      priceCurrency: "IDR",
+    },
+    {
+      "@type": "Offer",
+      name: "Add-on Bagan & Bracket Turnamen",
+      price: "10000",
+      priceCurrency: "IDR",
+    },
+  ],
+};
+
+const FAQ_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: HOME_FAQS.map((item) => ({
+    "@type": "Question",
+    name: item.question,
+    acceptedAnswer: {
+      "@type": "Answer",
+      text: item.answer,
+    },
+  })),
+};
+
 const FALLBACK_MODULES: CatalogModule[] = [
   {
     id: "rubric",
@@ -115,6 +194,14 @@ export default async function HomePage() {
 
   return (
     <main className="min-h-screen bg-white">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(SOFTWARE_JSON_LD) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(FAQ_JSON_LD) }}
+      />
       {/* Hero */}
       <section className="border-b bg-[#F8FAFC]">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-12">
@@ -277,6 +364,43 @@ export default async function HomePage() {
       </section>
 
       {/* Harga */}
+      {/* FAQ */}
+      <section id="faq" className="border-t bg-[#F8FAFC] px-4 py-16 sm:px-6">
+        <div className="mx-auto max-w-4xl space-y-8">
+          <div className="space-y-2 text-center">
+            <Badge
+              variant="outline"
+              className="border-[#2B468B]/25 bg-white text-[#2B468B]"
+            >
+              FAQ
+            </Badge>
+            <h2 className="text-2xl font-bold tracking-tight text-[#2B2F36] sm:text-3xl">
+              Pertanyaan yang Sering Ditanyakan Panitia
+            </h2>
+            <p className="mx-auto max-w-xl text-sm text-muted-foreground sm:text-base">
+              Jawaban singkat seputar penilaian Paskibra/LKBB, pembagian juri,
+              penalti, Live Leaderboard, dan Bracket turnamen.
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            {HOME_FAQS.map((faq) => (
+              <article
+                key={faq.question}
+                className="rounded-2xl border bg-white p-5 shadow-xs"
+              >
+                <h3 className="text-sm font-bold leading-snug text-[#2B2F36]">
+                  {faq.question}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  {faq.answer}
+                </p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section id="harga" className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
         <div className="rounded-3xl border bg-white p-8 text-center shadow-sm sm:p-12">
           <Badge

@@ -1,0 +1,37 @@
+# Pointku
+
+> Platform penilaian lomba modular berbasis web (pay-per-event) untuk panitia lomba Paskibra/LKBB, sekolah, komunitas, dan turnamen sistem gugur di Indonesia.
+
+Website resmi: https://pointku.my.id
+
+## Ringkasan Produk
+
+Pointku membantu panitia mempercepat seluruh alur operasional lomba tanpa spreadsheet manual dan tanpa langganan bulanan. Panitia membuat akun gratis, lalu hanya membayar modul sesuai kebutuhan tiap event (mulai dari Rp50.000 per event).
+
+## Modul & Harga
+
+- **Rubrik & Bobot (Wajib — Rp50.000 / event):** Kriteria Utama & Sub-Kriteria bertingkat per jenjang (SD/SMP/SMA/SMK/Umum), mode Pengali Nilai atau Bobot Persen (100%), input Range & Predikat (Tiered), auto-save otomatis, dan duplikasi rubrik sekali klik lintas jenjang.
+- **Live Leaderboard & Mode Proyektor (Add-on — Rp5.000 / event):** Papan peringkat publik terpisah per jenjang, auto-refresh tiap 12 detik, kontrol buka/tutup & jadwal tayang oleh panitia, serta tampilan Mode Proyektor 16:9 kontras tinggi.
+- **Bagan & Bracket Turnamen (Add-on — Rp10.000 / event):** Sistem gugur otomatis atau Drag & Drop, skala 4/8/16/32 slot dengan BYE otomatis, input skor langsung oleh panitia atau Wasit Bracket, pemenang otomatis melaju ke babak berikutnya.
+- **Fitur Core Bawaan Gratis (Termasuk di setiap event):**
+  - Master Jenjang / Divisi dengan pemisahan format `Rubrik & Nilai` vs `Bracket (Sistem Gugur)`.
+  - Master Juri dengan penugasan spesifik per Jenjang, per Kriteria Utama, izin Pengawas Penalti, dan izin Wasit Bracket.
+  - Pengurangan Nilai (Penalti) terpisah dari rata-rata skor juri, lengkap dengan Master Preset Pelanggaran & duplikasi lintas jenjang.
+  - Custom Kategori Juara & Peringkat (`AwardRule`): Juara Umum, Utama, Harapan, hingga Kriteria Khusus (Murni atau Setelah Penalti) dengan deteksi nilai seri.
+  - Export Berita Acara resmi ukuran A4 (siap cetak PDF), Excel (`.xlsx`), dan CSV (UTF-8 BOM).
+
+## Jenis Lomba yang Didukung
+
+- Paskibra & LKBB (Lomba Ketangkasan Baris-Berbaris)
+- Lomba Seni, Tari, Paduan Suara, Pidato, Fashion Show, dan Cerdas Cermat
+- Turnamen Sistem Gugur (Futsal, Badminton, Basket, E-Sports, Debat, Pencak Silat)
+
+## Portal Juri Tanpa Login
+
+Juri, pengawas penalti, dan wasit bracket tidak perlu membuat akun. Cukup membuka `/juri`, memasukkan Kode PIN Event 6 karakter dan nama resmi sesuai Master Juri.
+
+## Halaman Publik
+
+- Beranda: https://pointku.my.id/
+- Live Leaderboard Publik: https://pointku.my.id/leaderboard
+- Panduan & User Manual: https://pointku.my.id/panduan
