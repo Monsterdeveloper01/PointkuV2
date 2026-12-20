@@ -5,11 +5,15 @@ import { useRouter } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
+  Copy,
   Plus,
   Save,
   Trash2,
 } from "lucide-react";
-import { saveTimerConfigAction } from "@/app/events/[id]/timer/actions";
+import {
+  copyTimerConfigToCategoriesAction,
+  saveTimerConfigAction,
+} from "@/app/events/[id]/timer/actions";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -20,6 +24,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -35,13 +47,17 @@ export function TimerConfigManager({
   eventId,
   categoryName,
   initialConfig,
+  otherCategories = [],
 }: {
   eventId: string;
   categoryName: string;
   initialConfig: TimerConfigDTO;
+  otherCategories?: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [copyTargets, setCopyTargets] = useState<string[]>([]);
 
   const [mode, setMode] = useState<TimerMode>(initialConfig.mode);
   const [maxTotalMinutes, setMaxTotalMinutes] = useState(
@@ -150,6 +166,52 @@ export function TimerConfigManager({
       setMessage({
         type: "success",
         text: `Aturan waktu untuk jenjang ${categoryName} berhasil disimpan.`,
+      });
+      router.refresh();
+    });
+  }
+
+  function buildCurrentPayload() {
+    const parsedMax =
+      mode === "SEGMENTED"
+        ? segments.reduce((sum, s) => sum + s.durationSeconds, 0)
+        : Math.max(0, Number(maxTotalMinutes) || 0) * 60 +
+          Math.max(0, Number(maxTotalSecondsPart) || 0);
+    return {
+      mode,
+      maxTotalSeconds: parsedMax,
+      allowCarryOver,
+      segments,
+      gracePeriodSeconds: Math.max(0, Number(gracePeriodSeconds) || 0),
+      penaltyUnit,
+      penaltyUnitValue: Math.max(1, Number(penaltyUnitValue) || 1),
+      penaltyPoints: Math.max(0, Number(penaltyPoints) || 0),
+      roundingMode,
+      maxPenaltyPoints: maxPenaltyPoints.trim()
+        ? Math.max(0, Number(maxPenaltyPoints) || 0)
+        : null,
+    };
+  }
+
+  function handleCopyToOtherCategories() {
+    if (copyTargets.length === 0) return;
+    setMessage(null);
+    const payload = buildCurrentPayload();
+    startTransition(async () => {
+      const res = await copyTimerConfigToCategoriesAction(
+        eventId,
+        copyTargets,
+        payload
+      );
+      setCopyOpen(false);
+      if (!res.ok) {
+        setMessage({ type: "error", text: res.error });
+        return;
+      }
+      setCopyTargets([]);
+      setMessage({
+        type: "success",
+        text: `Aturan waktu berhasil disalin ke ${res.copiedCount} jenjang lain.`,
       });
       router.refresh();
     });
@@ -471,7 +533,24 @@ export function TimerConfigManager({
           ) : null}
         </CardContent>
 
-        <CardFooter className="flex justify-end border-t bg-[#F8FAFC] pt-4">
+        <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t bg-[#F8FAFC] pt-4">
+          {otherCategories.length > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isPending}
+              onClick={() => {
+                setCopyTargets(otherCategories.map((c) => c.id));
+                setCopyOpen(true);
+              }}
+              className="gap-1.5 bg-white"
+            >
+              <Copy className="size-4" />
+              Salin ke Jenjang Lain
+            </Button>
+          ) : (
+            <span />
+          )}
           <Button
             type="submit"
             disabled={isPending}
@@ -482,6 +561,85 @@ export function TimerConfigManager({
           </Button>
         </CardFooter>
       </Card>
+
+      <Dialog open={copyOpen} onOpenChange={setCopyOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Salin Aturan Waktu ke Jenjang Lain</DialogTitle>
+            <DialogDescription>
+              Salin pengaturan waktu, segmen, dan rumus denda{" "}
+              <strong>{categoryName}</strong> ke jenjang lain agar panitia
+              tidak perlu menginput ulang.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-muted-foreground">
+                Pilih jenjang tujuan:
+              </span>
+              <button
+                type="button"
+                className="text-xs font-semibold text-[#2B468B] hover:underline"
+                onClick={() =>
+                  setCopyTargets(
+                    copyTargets.length === otherCategories.length
+                      ? []
+                      : otherCategories.map((c) => c.id)
+                  )
+                }
+              >
+                {copyTargets.length === otherCategories.length
+                  ? "Batal Pilih Semua"
+                  : "Pilih Semua"}
+              </button>
+            </div>
+            <div className="space-y-2">
+              {otherCategories.map((c) => {
+                const checked = copyTargets.includes(c.id);
+                return (
+                  <label
+                    key={c.id}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg border bg-[#F8FAFC] px-3 py-2 text-sm font-medium text-[#2B2F36]"
+                  >
+                    <Checkbox
+                      checked={checked}
+                      onCheckedChange={(val) =>
+                        setCopyTargets((prev) =>
+                          val
+                            ? [...prev, c.id]
+                            : prev.filter((id) => id !== c.id)
+                        )
+                      }
+                    />
+                    <span>{c.name}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setCopyOpen(false)}
+              disabled={isPending}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              disabled={isPending || copyTargets.length === 0}
+              onClick={handleCopyToOtherCategories}
+              className="gap-1.5 bg-[#2B468B] text-white hover:bg-[#233A73]"
+            >
+              <Copy className="size-4" />
+              {isPending
+                ? "Menyalin..."
+                : `Salin ke ${copyTargets.length} Jenjang`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </form>
   );
 }

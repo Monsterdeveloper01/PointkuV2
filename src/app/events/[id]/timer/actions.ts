@@ -139,6 +139,131 @@ export async function saveTimerConfigAction(
   }
 }
 
+export async function copyTimerConfigToCategoriesAction(
+  eventId: string,
+  targetCategoryIds: string[],
+  input: {
+    mode: string;
+    maxTotalSeconds: number;
+    allowCarryOver: boolean;
+    segments: unknown;
+    gracePeriodSeconds: number;
+    penaltyUnit: string;
+    penaltyUnitValue: number;
+    penaltyPoints: number;
+    roundingMode: string;
+    maxPenaltyPoints: number | null;
+  }
+): Promise<ActionResult<{ copiedCount: number }>> {
+  const cleanEventId = eventId.trim();
+  const user = await assertTimerOwner(cleanEventId);
+  if (!user) {
+    return { ok: false, error: "Akses ditolak atau event belum aktif." };
+  }
+
+  const uniqueTargets = Array.from(
+    new Set(targetCategoryIds.map((id) => id.trim()).filter(Boolean))
+  );
+  if (uniqueTargets.length === 0) {
+    return { ok: false, error: "Pilih minimal 1 jenjang tujuan." };
+  }
+
+  const validTargets = await prisma.category.findMany({
+    where: {
+      id: { in: uniqueTargets },
+      eventId: cleanEventId,
+      format: { not: "BRACKET" },
+    },
+    select: { id: true },
+  });
+  if (validTargets.length === 0) {
+    return { ok: false, error: "Jenjang tujuan tidak valid." };
+  }
+
+  const mode = input.mode === "SEGMENTED" ? "SEGMENTED" : "GLOBAL";
+  const segments = mode === "SEGMENTED" ? parseTimerSegments(input.segments) : [];
+  if (mode === "SEGMENTED" && segments.length === 0) {
+    return {
+      ok: false,
+      error: "Tambahkan minimal 1 segmen waktu untuk mode Segmen.",
+    };
+  }
+
+  const maxTotalSeconds =
+    mode === "SEGMENTED"
+      ? segments.reduce((sum, s) => sum + s.durationSeconds, 0)
+      : Math.max(10, Math.floor(Number(input.maxTotalSeconds) || 720));
+
+  const penaltyUnit =
+    input.penaltyUnit === "SECOND"
+      ? "SECOND"
+      : input.penaltyUnit === "CUSTOM_SECONDS"
+        ? "CUSTOM_SECONDS"
+        : "MINUTE";
+  const roundingMode = input.roundingMode === "FLOOR" ? "FLOOR" : "CEIL";
+  const penaltyUnitValue =
+    penaltyUnit === "CUSTOM_SECONDS"
+      ? Math.max(1, Math.floor(Number(input.penaltyUnitValue) || 10))
+      : 1;
+  const penaltyPoints = Math.max(0, Number(input.penaltyPoints) || 0);
+  const gracePeriodSeconds = Math.max(
+    0,
+    Math.floor(Number(input.gracePeriodSeconds) || 0)
+  );
+  const maxPenaltyPoints =
+    input.maxPenaltyPoints !== null && Number(input.maxPenaltyPoints) > 0
+      ? Number(input.maxPenaltyPoints)
+      : null;
+
+  try {
+    await prisma.$transaction(
+      validTargets.map((t) =>
+        prisma.timerConfig.upsert({
+          where: {
+            eventId_categoryId: {
+              eventId: cleanEventId,
+              categoryId: t.id,
+            },
+          },
+          create: {
+            eventId: cleanEventId,
+            categoryId: t.id,
+            mode,
+            maxTotalSeconds,
+            allowCarryOver: Boolean(input.allowCarryOver),
+            segments: segments as unknown as Prisma.InputJsonValue,
+            gracePeriodSeconds,
+            penaltyUnit,
+            penaltyUnitValue,
+            penaltyPoints,
+            roundingMode,
+            maxPenaltyPoints,
+          },
+          update: {
+            mode,
+            maxTotalSeconds,
+            allowCarryOver: Boolean(input.allowCarryOver),
+            segments: segments as unknown as Prisma.InputJsonValue,
+            gracePeriodSeconds,
+            penaltyUnit,
+            penaltyUnitValue,
+            penaltyPoints,
+            roundingMode,
+            maxPenaltyPoints,
+          },
+        })
+      )
+    );
+
+    revalidatePath(`/events/${cleanEventId}/timer`);
+    revalidatePath("/juri");
+    return { ok: true, copiedCount: validTargets.length };
+  } catch (error) {
+    console.error("copyTimerConfigToCategoriesAction error:", error);
+    return { ok: false, error: "Gagal menyalin aturan waktu ke jenjang lain." };
+  }
+}
+
 export async function recordTimerLogAction(
   eventId: string,
   input: {

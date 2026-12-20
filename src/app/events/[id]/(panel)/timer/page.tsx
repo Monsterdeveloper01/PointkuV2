@@ -211,6 +211,9 @@ export default async function EventTimerPage({
               eventId={event.id}
               categoryName={activeCategory.name}
               initialConfig={normalizeTimerConfig(activeCategory.id, dbConfig)}
+              otherCategories={rubricCategories
+                .filter((c) => c.id !== activeCategory.id)
+                .map((c) => ({ id: c.id, name: c.name }))}
             />
           ) : (
             <LiveTimerPanitiaClient

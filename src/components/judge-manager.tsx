@@ -62,6 +62,7 @@ export interface JudgeListItem {
 export interface SimpleCategory {
   id: string;
   name: string;
+  format?: string;
 }
 
 function cleanAssignmentsForCategories(
@@ -507,27 +508,52 @@ export function JudgeManager({
               </span>
             </label>
 
-            {hasBracketModule ? (
-              <label
-                htmlFor="judge-can-bracket"
-                className="flex cursor-pointer items-center gap-2 rounded-md border border-[#2B468B]/30 bg-[#EEF2FA]/60 px-3 py-2 text-sm font-medium text-[#2B2F36]"
-              >
-                <Checkbox
-                  id="judge-can-bracket"
-                  checked={canManageBracket}
-                  onCheckedChange={(checked) =>
-                    setCanManageBracket(checked === true)
-                  }
-                  disabled={isPending}
-                />
-                <span>
-                  Wasit / Operator Bracket
-                  <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                    — izinkan input skor &amp; pemenang bagan di /juri
-                  </span>
-                </span>
-              </label>
-            ) : null}
+            {hasBracketModule ? (() => {
+              const selectedBracketCats = categories.filter(
+                (c) => visibleAddCatIds.includes(c.id) && c.format === "BRACKET"
+              );
+              return (
+                <div className="space-y-2">
+                  {selectedBracketCats.length > 0 && !canManageBracket ? (
+                    <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                      Jenjang{" "}
+                      <strong>
+                        {selectedBracketCats.map((c) => c.name).join(", ")}
+                      </strong>{" "}
+                      memakai format <strong>Bracket / Liga Round-Robin</strong>{" "}
+                      (bukan kriteria rubrik). Centang{" "}
+                      <strong>Wasit / Operator Bracket</strong> di bawah agar
+                      juri ini bisa menginput skor pertandingan di{" "}
+                      <code>/juri</code>.
+                    </div>
+                  ) : null}
+                  <label
+                    htmlFor="judge-can-bracket"
+                    className="flex cursor-pointer flex-wrap items-center gap-2 rounded-md border border-[#2B468B]/30 bg-[#EEF2FA]/60 px-3 py-2 text-sm font-medium text-[#2B2F36]"
+                  >
+                    <Checkbox
+                      id="judge-can-bracket"
+                      checked={canManageBracket}
+                      onCheckedChange={(checked) =>
+                        setCanManageBracket(checked === true)
+                      }
+                      disabled={isPending}
+                    />
+                    <span>
+                      Wasit / Operator Bracket
+                      <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                        — izinkan input skor grup &amp; bagan gugur di /juri
+                      </span>
+                    </span>
+                    {selectedBracketCats.length > 0 && !canManageBracket ? (
+                      <Badge className="ml-auto bg-[#2B468B] text-[10px] text-white">
+                        Perlu untuk {selectedBracketCats.map((c) => c.name).join(", ")}
+                      </Badge>
+                    ) : null}
+                  </label>
+                </div>
+              );
+            })() : null}
           </div>
         </form>
 
@@ -789,22 +815,39 @@ export function JudgeManager({
               <span>Petugas QR Gate (Scan Tiket)</span>
             </label>
 
-            {hasBracketModule ? (
-              <label
-                htmlFor="edit-can-bracket"
-                className="flex cursor-pointer items-center gap-2 rounded-md border border-[#2B468B]/30 bg-[#EEF2FA]/60 px-3 py-2 text-sm font-medium text-[#2B2F36]"
-              >
-                <Checkbox
-                  id="edit-can-bracket"
-                  checked={editCanManageBracket}
-                  onCheckedChange={(checked) =>
-                    setEditCanManageBracket(checked === true)
-                  }
-                  disabled={isPending}
-                />
-                <span>Wasit / Operator Bracket</span>
-              </label>
-            ) : null}
+            {hasBracketModule ? (() => {
+              const selectedEditBracketCats = categories.filter(
+                (c) => visibleEditCatIds.includes(c.id) && c.format === "BRACKET"
+              );
+              return (
+                <div className="space-y-2">
+                  {selectedEditBracketCats.length > 0 && !editCanManageBracket ? (
+                    <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                      Centang kotak di bawah agar juri ini dapat menginput skor
+                      pertandingan untuk{" "}
+                      <strong>
+                        {selectedEditBracketCats.map((c) => c.name).join(", ")}
+                      </strong>
+                      .
+                    </div>
+                  ) : null}
+                  <label
+                    htmlFor="edit-can-bracket"
+                    className="flex cursor-pointer items-center gap-2 rounded-md border border-[#2B468B]/30 bg-[#EEF2FA]/60 px-3 py-2 text-sm font-medium text-[#2B2F36]"
+                  >
+                    <Checkbox
+                      id="edit-can-bracket"
+                      checked={editCanManageBracket}
+                      onCheckedChange={(checked) =>
+                        setEditCanManageBracket(checked === true)
+                      }
+                      disabled={isPending}
+                    />
+                    <span>Wasit / Operator Bracket</span>
+                  </label>
+                </div>
+              );
+            })() : null}
           </div>
 
           <DialogFooter>
