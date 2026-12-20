@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/core/auth/session";
 import { calculateCartTotal } from "@/core/cart";
 import {
+  computeDataPurgeAt,
+  normalizeRetentionMonths,
+} from "@/core/events/retention";
+import {
   generateJudgePin,
   validateCreateEventInput,
 } from "@/core/events/validation";
@@ -46,6 +50,8 @@ export async function createEventAction(input: {
   title: string;
   description?: string;
   eventDate?: string;
+  eventEndDate?: string;
+  retentionMonths?: number;
   moduleIds: string[];
   mode: "draft" | "checkout";
 }): Promise<ActionResult<{ eventId: string }>> {
@@ -86,12 +92,36 @@ export async function createEventAction(input: {
     const totalPrice = calculateCartTotal(selectedModules);
     const judgePin = await generateUniqueJudgePin();
 
+    let parsedEndDate: Date | null = validated.data.eventDate ?? null;
+    if (input.eventEndDate && input.eventEndDate.trim()) {
+      const candidateEnd = new Date(input.eventEndDate.trim());
+      if (Number.isNaN(candidateEnd.getTime())) {
+        return { ok: false, error: "Format tanggal selesai event tidak valid." };
+      }
+      if (
+        validated.data.eventDate &&
+        candidateEnd.getTime() < validated.data.eventDate.getTime()
+      ) {
+        return {
+          ok: false,
+          error: "Tanggal selesai tidak boleh lebih awal dari tanggal mulai.",
+        };
+      }
+      parsedEndDate = candidateEnd;
+    }
+
+    const retentionMonths = normalizeRetentionMonths(input.retentionMonths);
+    const dataPurgeAt = computeDataPurgeAt(parsedEndDate, retentionMonths);
+
     const created = await prisma.event.create({
       data: {
         userId: user.id,
         title: validated.data.title,
         description: validated.data.description,
         eventDate: validated.data.eventDate,
+        eventEndDate: parsedEndDate,
+        retentionMonths,
+        dataPurgeAt,
         judgePin,
         status: "DRAFT",
         paymentStatus: "UNPAID",

@@ -1,25 +1,33 @@
 "use client";
 
 import { useState } from "react";
-import { ClipboardCheck, GitFork, MinusCircle } from "lucide-react";
+import { ClipboardCheck, GitFork, MinusCircle, Timer } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type JudgeTabKey = "rubric" | "penalty" | "bracket";
+type JudgeTabKey = "rubric" | "penalty" | "bracket" | "timer";
 
 export function JudgeRubricPenaltyTabs({
   rubricPanel,
   penaltyPanel,
   bracketPanel,
+  timerPanel,
   defaultTab,
 }: {
   rubricPanel?: React.ReactNode;
   penaltyPanel?: React.ReactNode;
   bracketPanel?: React.ReactNode;
+  timerPanel?: React.ReactNode;
   defaultTab?: JudgeTabKey;
 }) {
   const firstTab: JudgeTabKey =
     defaultTab ??
-    (rubricPanel ? "rubric" : penaltyPanel ? "penalty" : "bracket");
+    (rubricPanel
+      ? "rubric"
+      : timerPanel
+        ? "timer"
+        : penaltyPanel
+          ? "penalty"
+          : "bracket");
   const [tab, setTab] = useState<JudgeTabKey>(firstTab);
 
   return (
@@ -38,6 +46,21 @@ export function JudgeRubricPenaltyTabs({
           >
             <ClipboardCheck className="size-4" />
             Penilaian Rubrik
+          </button>
+        ) : null}
+        {timerPanel ? (
+          <button
+            type="button"
+            onClick={() => setTab("timer")}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors",
+              tab === "timer"
+                ? "bg-[#2B468B] text-white shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Timer className="size-4" />
+            Timer Lapangan
           </button>
         ) : null}
         {penaltyPanel ? (
@@ -74,9 +97,11 @@ export function JudgeRubricPenaltyTabs({
 
       {tab === "rubric" && rubricPanel
         ? rubricPanel
-        : tab === "penalty" && penaltyPanel
-          ? penaltyPanel
-          : bracketPanel}
+        : tab === "timer" && timerPanel
+          ? timerPanel
+          : tab === "penalty" && penaltyPanel
+            ? penaltyPanel
+            : bracketPanel}
     </div>
   );
 }

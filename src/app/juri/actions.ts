@@ -28,6 +28,8 @@ import {
   saveLiveMatchScore,
 } from "@/modules/bracket/match-update";
 import { calculateCategoryRubricScore } from "@/modules/rubric";
+import { saveTimerAndApplyPenalty } from "@/app/events/[id]/timer/actions";
+import type { TimerSegmentUsage } from "@/modules/rubric/timer";
 import { validatePenaltyLogInput } from "@/modules/rubric/penalty";
 import {
   getCategoryRubricConfig,
@@ -536,4 +538,56 @@ export async function submitJudgePenaltyAction(input: {
     console.error("submitJudgePenaltyAction error:", error);
     return { ok: false, error: "Gagal mencatat penalti." };
   }
+}
+
+export async function submitJudgeTimerLogAction(input: {
+  categoryId: string;
+  participantId: string;
+  totalActiveSeconds: number;
+  segmentDurations?: TimerSegmentUsage[];
+}): Promise<
+  ActionResult<{
+    timerLogId: string;
+    calculatedPenalty: number;
+    appliedPenaltyLogId: string | null;
+  }>
+> {
+  const verified = await verifyActiveJudgeSession();
+  if (!verified) {
+    return {
+      ok: false,
+      error: "Sesi juri tidak valid atau event sudah tidak aktif. Masuk ulang.",
+    };
+  }
+
+  if (!verified.judge.canManageTimer) {
+    return {
+      ok: false,
+      error: "Akun juri Anda tidak memiliki izin mengelola Timer Lapangan.",
+    };
+  }
+
+  const cleanCategoryId = input.categoryId.trim();
+  const cleanParticipantId = input.participantId.trim();
+
+  if (!cleanCategoryId || !cleanParticipantId) {
+    return { ok: false, error: "Jenjang dan peserta wajib dipilih." };
+  }
+
+  if (!canJudgeAccessCategory(verified.judge.categoryIds, cleanCategoryId)) {
+    return {
+      ok: false,
+      error: "Anda tidak memiliki izin akses pada jenjang peserta ini.",
+    };
+  }
+
+  return saveTimerAndApplyPenalty({
+    eventId: verified.event.id,
+    categoryId: cleanCategoryId,
+    participantId: cleanParticipantId,
+    recordedBy: verified.judge.name,
+    judgeId: verified.judge.id,
+    totalActiveSeconds: input.totalActiveSeconds,
+    segmentDurations: input.segmentDurations,
+  });
 }

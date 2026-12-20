@@ -47,6 +47,11 @@ model Event {
   judgePin     String
   status       EventStatus   @default(DRAFT)
   eventDate    DateTime?
+  eventEndDate    DateTime?
+  retentionMonths Int           @default(3)
+  dataPurgeAt     DateTime?
+  dataPurgedAt    DateTime?
+  archivedSummary Json?
   totalPrice          Int           @default(0)
   paymentStatus       String        @default("UNPAID")
   paymentProofPath    String?
@@ -70,6 +75,8 @@ model Event {
   awardRules           AwardRule[]
   certificateTemplates CertificateTemplate[]
   addonOrders          ModuleAddonOrder[]
+  timerConfigs         TimerConfig[]
+  timerLogs            TimerLog[]
 
   @@index([userId])
 }
@@ -86,6 +93,8 @@ model Category {
   penaltyRules PenaltyRule[]
   penaltyLogs  PenaltyLog[]
   awardRules   AwardRule[]
+  timerConfigs TimerConfig[]
+  timerLogs    TimerLog[]
 
   @@unique([eventId, name])
   @@index([eventId])
@@ -100,6 +109,7 @@ model Judge {
   criteriaAssignments Json?
   canManagePenalty    Boolean  @default(false)
   canManageBracket    Boolean  @default(false)
+  canManageTimer      Boolean  @default(false)
   createdAt           DateTime @default(now())
   event               Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
@@ -132,6 +142,7 @@ model Participant {
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   scores      Score[]
   penaltyLogs PenaltyLog[]
+  timerLogs   TimerLog[]
 
   @@unique([eventId, code])
   @@index([eventId])
@@ -279,4 +290,48 @@ model ModuleAddonOrder {
 
   @@index([eventId])
   @@index([paymentStatus])
+}
+
+model TimerConfig {
+  id                 String   @id @default(cuid())
+  eventId            String
+  categoryId         String
+  mode               String   @default("GLOBAL")
+  maxTotalSeconds    Int      @default(720)
+  allowCarryOver     Boolean  @default(true)
+  segments           Json?
+  gracePeriodSeconds Int      @default(0)
+  penaltyUnit        String   @default("MINUTE")
+  penaltyUnitValue   Int      @default(1)
+  penaltyPoints      Float    @default(5)
+  roundingMode       String   @default("CEIL")
+  maxPenaltyPoints   Float?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  event              Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category           Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, categoryId])
+  @@index([eventId])
+}
+
+model TimerLog {
+  id                  String      @id @default(cuid())
+  eventId             String
+  categoryId          String
+  participantId       String
+  judgeId             String?
+  recordedBy          String
+  totalActiveSeconds  Int
+  segmentDurations    Json?
+  overtimeSeconds     Int         @default(0)
+  calculatedPenalty   Float       @default(0)
+  appliedPenaltyLogId String?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+  event               Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category            Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  participant         Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, categoryId, participantId])
 }

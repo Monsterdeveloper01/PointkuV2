@@ -32,7 +32,8 @@ const judgeFields = (
 )?._runtimeDataModel?.models?.Judge?.fields;
 const missingJudgeBracketField =
   Array.isArray(judgeFields) &&
-  !judgeFields.some((f) => f.name === "canManageBracket");
+  (!judgeFields.some((f) => f.name === "canManageBracket") ||
+    !judgeFields.some((f) => f.name === "canManageTimer"));
 
 const categoryFields = (
   cached as unknown as {
@@ -51,7 +52,8 @@ const eventFields = (
 const missingEventPaymentField =
   Array.isArray(eventFields) &&
   (!eventFields.some((f) => f.name === "paymentStatus") ||
-    !eventFields.some((f) => f.name === "isRecapLinkEnabled"));
+    !eventFields.some((f) => f.name === "isRecapLinkEnabled") ||
+    !eventFields.some((f) => f.name === "dataPurgeAt"));
 
 const participantFields = (
   cached as unknown as {
@@ -76,7 +78,9 @@ const isStale =
     typeof (cached as unknown as Record<string, unknown>).awardRule === "undefined" ||
     typeof (cached as unknown as Record<string, unknown>).certificateTemplate === "undefined" ||
     typeof (cached as unknown as Record<string, unknown>).eventResetLog === "undefined" ||
-    typeof (cached as unknown as Record<string, unknown>).moduleAddonOrder === "undefined");
+    typeof (cached as unknown as Record<string, unknown>).moduleAddonOrder === "undefined" ||
+    typeof (cached as unknown as Record<string, unknown>).timerConfig === "undefined" ||
+    typeof (cached as unknown as Record<string, unknown>).timerLog === "undefined");
 
 const instance = !cached || isStale ? createPrismaClient() : { client: cached, schema: currentSchema };
 

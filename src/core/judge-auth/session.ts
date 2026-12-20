@@ -109,6 +109,7 @@ export async function verifyActiveJudgeSession() {
       criteriaAssignments: true,
       canManagePenalty: true,
       canManageBracket: true,
+      canManageTimer: true,
     },
   });
 

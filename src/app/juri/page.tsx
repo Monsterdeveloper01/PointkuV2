@@ -17,6 +17,8 @@ import {
 } from "@/components/judge-participant-picker";
 import { JudgePenaltyPanel } from "@/components/judge-penalty-panel";
 import { JudgeRubricPenaltyTabs } from "@/components/judge-rubric-penalty-tabs";
+import { JudgeTimerPanel } from "@/components/judge-timer-panel";
+import { normalizeTimerConfig } from "@/modules/rubric/timer";
 import {
   canJudgeAccessCategory,
   canJudgeAccessSection,
@@ -208,8 +210,10 @@ export default async function JudgePortalPage() {
     Boolean(rubricEventModule) && Boolean(verified.judge.canManagePenalty);
   const canUseBracket =
     Boolean(bracketEventModule) && Boolean(verified.judge.canManageBracket);
+  const canUseTimer =
+    Boolean(rubricEventModule) && Boolean(verified.judge.canManageTimer);
 
-  const [penaltyRules, judgePenaltyLogs, rawMatches] =
+  const [penaltyRules, judgePenaltyLogs, rawMatches, timerConfigs, timerLogs] =
     allowedCategoryIds.length > 0
       ? await Promise.all([
           canUsePenalty
@@ -249,8 +253,27 @@ export default async function JudgePortalPage() {
                 ],
               })
             : Promise.resolve([]),
+          canUseTimer
+            ? prisma.timerConfig.findMany({
+                where: {
+                  eventId: verified.event.id,
+                  categoryId: { in: allowedCategoryIds },
+                },
+              })
+            : Promise.resolve([]),
+          canUseTimer
+            ? prisma.timerLog.findMany({
+                where: {
+                  eventId: verified.event.id,
+                  categoryId: { in: allowedCategoryIds },
+                },
+                orderBy: { updatedAt: "desc" },
+                take: 30,
+                include: { participant: { select: { code: true } } },
+              })
+            : Promise.resolve([]),
         ])
-      : [[], [], []];
+      : [[], [], [], [], []];
 
   const categoryNameMap = new Map(allowedCategories.map((c) => [c.id, c.name]));
   const maxRoundByCategory = new Map<string, number>();
@@ -333,8 +356,38 @@ export default async function JudgePortalPage() {
     />
   ) : null;
 
+  const timerPanel = canUseTimer ? (
+    <JudgeTimerPanel
+      eventId={verified.event.id}
+      categories={allowedCategories.map((cat) => {
+        const cfgRow = timerConfigs.find((tc) => tc.categoryId === cat.id);
+        const catParts = participants
+          .filter((p) => p.category.id === cat.id)
+          .map((p) => ({ id: p.id, code: p.code }));
+        const catLogs = timerLogs
+          .filter((l) => l.categoryId === cat.id)
+          .slice(0, 15)
+          .map((l) => ({
+            id: l.id,
+            participantCode: l.participant.code,
+            totalActiveSeconds: l.totalActiveSeconds,
+            overtimeSeconds: l.overtimeSeconds,
+            calculatedPenalty: l.calculatedPenalty,
+            recordedBy: l.recordedBy,
+          }));
+        return {
+          id: cat.id,
+          name: cat.name,
+          config: normalizeTimerConfig(cat.id, cfgRow),
+          participants: catParts,
+          recentLogs: catLogs,
+        };
+      })}
+    />
+  ) : null;
+
   const showSeparatePenaltyTab = canUsePenalty && !hasAnyAssignedRubric;
-  const showTabs = showSeparatePenaltyTab || canUseBracket;
+  const showTabs = showSeparatePenaltyTab || canUseBracket || canUseTimer;
 
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
@@ -346,6 +399,7 @@ export default async function JudgePortalPage() {
         {showTabs ? (
           <JudgeRubricPenaltyTabs
             rubricPanel={hasAnyAssignedRubric ? rubricPanel : undefined}
+            timerPanel={timerPanel ?? undefined}
             penaltyPanel={showSeparatePenaltyTab ? (penaltyPanel ?? undefined) : undefined}
             bracketPanel={bracketPanel ?? undefined}
           />

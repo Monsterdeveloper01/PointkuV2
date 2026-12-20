@@ -24,6 +24,7 @@ import {
   ScrollText,
   Search,
   Settings2,
+  Timer,
   Trophy,
   UserCheck,
   Users,
@@ -121,6 +122,12 @@ export function EventSidebarShell({
               href: `${basePath}/rubric`,
               icon: ClipboardCheck,
               hint: "Kriteria & pengali",
+            },
+            {
+              label: "Timer Lapangan",
+              href: `${basePath}/timer`,
+              icon: Timer,
+              hint: "Stopwatch & penalti otomatis",
             },
             {
               label: "Penalti / Pengurangan",

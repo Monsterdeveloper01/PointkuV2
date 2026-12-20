@@ -29,11 +29,12 @@ const initialModules = [
     slug: "rubric",
     name: "Modul Inti Penjurian",
     summary:
-      "Paket wajib lengkap: rubrik bertingkat, penalti, juara kustom, monitor live, Berita Acara A4 & link rekap privat.",
+      "Paket wajib lengkap: rubrik bertingkat, stopwatch timekeeper per segmen, penalti otomatis, dan berita acara.",
     description:
-      "Modul inti yang sudah mencakup seluruh kebutuhan penjurian lomba modern dalam satu harga (Rp35.000/event): susun Kriteria Utama & Sub-Kriteria per jenjang, tugaskan juri per kriteria dengan mode Nomor Urut, catat penalti terpisah, racik kategori juara otomatis, pantau nilai live, cetak Berita Acara A4/Excel, serta bagikan Link Rekap Privat ke tiap sekolah.",
+      "Penilaian bertingkat per jenjang, stopwatch timekeeper per segmen, penalti otomatis, dan berita acara. Dalam satu harga (Rp35.000/event) sudah termasuk Master Juri dengan mode Nomor Urut, juara kustom, monitor nilai live, Berita Acara A4/Excel, dan Link Rekap Privat per sekolah.",
     features: [
       "Rubrik bertingkat per jenjang (Pengali Nilai / Bobot Persen 100%, Range & Predikat Tiered, auto-save & duplikasi lintas jenjang)",
+      "Stopwatch timekeeper per segmen dengan pause transisi, carry-over sisa waktu & penalti otomatis",
       "Master Juri & penugasan spesifik per Kriteria Utama + mode Nomor Urut (blind judging)",
       "Pengurangan Nilai (Penalti) terpisah — bisa dicatat panitia maupun langsung di halaman nilai juri",
       "Custom Kategori Juara & Peringkat otomatis (Nilai Akhir, Nilai Murni, atau Sum Kriteria Khusus)",
@@ -93,20 +94,15 @@ const initialModules = [
     slug: "timer-penalty",
     name: "Timer & Penalti",
     summary:
-      "Stopwatch tampil peserta dengan pengurangan poin otomatis saat lewat waktu.",
+      "Digabungkan gratis ke dalam Modul Inti Penjurian (tidak perlu membeli add-on terpisah).",
     description:
-      "Catat durasi tampil setiap tim langsung dari meja panitia atau juri waktu. Terapkan aturan penalti otomatis untuk keterlambatan, batas garis lapangan, atau pelanggaran kostum yang langsung memotong skor akhir.",
-    features: [
-      "Stopwatch digital per peserta yang tersinkron dengan nomor urut tampil",
-      "Aturan penalti fleksibel (pengurangan poin per detik/menit atau tetap)",
-      "Log pelanggaran dengan catatan juri waktu untuk bukti transparansi",
-      "Otomatis mengurangi skor akhir pada rekap Leaderboard",
-    ],
+      "Fitur stopwatch timekeeper per segmen, carry-over sisa waktu, dan penalti keterlambatan otomatis kini sudah termasuk di dalam Modul Inti Penjurian.",
+    features: [],
     icon: "timer",
     color: "#1E293B",
-    useCase: "Lomba LKBB, Tari Kreasi, Speech Contest, Pitching Startup",
+    useCase: "Digabungkan ke Modul Inti Penjurian (slug: rubric)",
     price: 5000,
-    isActive: true,
+    isActive: false,
     comingSoon: true,
   },
   {
@@ -162,7 +158,7 @@ const initialModules = [
     icon: "ticket",
     color: "#DC2626",
     useCase: "Lomba Paskibra/LKBB, turnamen futsal, basket, dan kompetisi dance",
-    price: 15000,
+    price: 25000,
     isActive: true,
     comingSoon: true,
   },
@@ -237,7 +233,7 @@ const initialModules = [
     icon: "layout-grid",
     color: "#0F766E",
     useCase: "Turnamen futsal, basket, badminton & babak penyisihan skala besar",
-    price: 15000,
+    price: 25000,
     isActive: true,
     comingSoon: true,
   },

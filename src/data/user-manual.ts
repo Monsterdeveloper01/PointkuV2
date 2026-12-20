@@ -426,4 +426,54 @@ export const USER_MANUAL_SECTIONS: ManualSection[] = [
       "Percobaan password yang salah dibatasi otomatis untuk mencegah penyalahgunaan.",
     ],
   },
+  {
+    id: "auto-cleanup-retensi",
+    category: "Memulai",
+    title: "13. Masa Simpan & Auto-Cleanup Data",
+    badge: "Privasi & Storage",
+    summary:
+      "Data operasional event tidak disimpan selamanya. Panitia bebas memilih masa simpan 2, 3, 4, atau maksimal 5 bulan setelah tanggal selesai acara.",
+    steps: [
+      {
+        heading: "Pilih Tanggal Selesai & Masa Simpan Saat Buat Event",
+        detail:
+          "Pada halaman /events/new, isi Tanggal Mulai, Tanggal Selesai, lalu pilih masa simpan data (2–5 bulan setelah selesai). Sistem langsung menampilkan tanggal pembersihan otomatis.",
+      },
+      {
+        heading: "Pengingat H-14 di Dashboard",
+        detail:
+          "Dua minggu sebelum data dibersihkan, kartu event di /dashboard menampilkan pengingat agar panitia segera mengunduh Berita Acara PDF, Excel, dan arsip E-Sertifikat (.ZIP).",
+      },
+      {
+        heading: "Arsip Ringkas Tetap Tersimpan",
+        detail:
+          "Setelah melewati masa simpan, skor detail, peserta, juri, link rekap, dan file gambar sertifikat dibersihkan otomatis. Ringkasan super ringan (nama pemenang & jumlah peserta/juri) tetap disimpan sebagai arsip event.",
+      },
+    ],
+  },
+  {
+    id: "timer-lapangan",
+    category: "Modul Aktif",
+    title: "14. Timer Lapangan & Penalti Otomatis",
+    badge: "Termasuk Modul Inti",
+    summary:
+      "Stopwatch timekeeper per jenjang (mode Global atau Segmen dengan jeda transisi & carry-over) yang otomatis menghitung dan mengirim denda keterlambatan ke PenaltyLog.",
+    steps: [
+      {
+        heading: "Atur Aturan Waktu per Jenjang",
+        detail:
+          "Buka menu Timer Lapangan (/events/[id]/timer) di tab 'Aturan Waktu'. Pilih mode Global (1 batas total) atau Segmented (mis. PBB 6 menit → jeda → Variasi Formasi 3 menit), aktifkan Carry-Over bila sisa waktu segmen boleh dipakai di segmen berikutnya, lalu atur toleransi dan denda (per detik / per X detik / per menit, CEIL/FLOOR).",
+      },
+      {
+        heading: "Tugaskan Timekeeper di Master Juri",
+        detail:
+          "Centang izin 'Timekeeper (Timer Lapangan)' pada Master Juri agar petugas lapangan bisa membuka tab Timer Lapangan langsung dari HP melalui /juri tanpa akses mengubah aturan waktu.",
+      },
+      {
+        heading: "Jalankan Stopwatch & Kirim ke Penalti",
+        detail:
+          "Pilih nomor urut peserta lalu gunakan tombol Mulai, Pause/Jeda, Lanjut Segmen, dan Selesai Total. State tersimpan di localStorage agar aman jika layar ter-refresh. Sebelum menyimpan, tersedia koreksi manual detik sebelum menekan 'Simpan Waktu & Kirim ke Penalti'.",
+      },
+    ],
+  },
 ];

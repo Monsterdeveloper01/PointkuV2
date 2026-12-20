@@ -18,6 +18,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { calculateCartTotal, formatRupiah } from "@/core/cart";
+import {
+  ALLOWED_RETENTION_MONTHS,
+  DEFAULT_RETENTION_MONTHS,
+  computeDataPurgeAt,
+  formatRetentionDate,
+  type RetentionMonths,
+} from "@/core/events/retention";
 
 export interface SelectableModule {
   id: string;
@@ -39,6 +46,10 @@ export function CreateEventFlow({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [eventDate, setEventDate] = useState("");
+  const [eventEndDate, setEventEndDate] = useState("");
+  const [retentionMonths, setRetentionMonths] = useState<RetentionMonths>(
+    DEFAULT_RETENTION_MONTHS
+  );
   const requiredIds = modules
     .filter((m) => m.slug === "rubric")
     .map((m) => m.id);
@@ -70,6 +81,8 @@ export function CreateEventFlow({
         title,
         description,
         eventDate,
+        eventEndDate: eventEndDate || eventDate,
+        retentionMonths,
         moduleIds: selectedIds,
         mode,
       });
@@ -111,15 +124,81 @@ export function CreateEventFlow({
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="event-date">Tanggal Event (opsional)</Label>
-              <Input
-                id="event-date"
-                type="date"
-                value={eventDate}
-                onChange={(e) => setEventDate(e.target.value)}
-                disabled={isPending}
-              />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="event-date">Tanggal Mulai Event</Label>
+                <Input
+                  id="event-date"
+                  type="date"
+                  value={eventDate}
+                  onChange={(e) => {
+                    const nextStart = e.target.value;
+                    setEventDate(nextStart);
+                    if (!eventEndDate || eventEndDate < nextStart) {
+                      setEventEndDate(nextStart);
+                    }
+                  }}
+                  disabled={isPending}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="event-end-date">Tanggal Selesai Event</Label>
+                <Input
+                  id="event-end-date"
+                  type="date"
+                  min={eventDate || undefined}
+                  value={eventEndDate}
+                  onChange={(e) => setEventEndDate(e.target.value)}
+                  disabled={isPending}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3.5">
+              <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                <Label
+                  htmlFor="event-retention"
+                  className="text-sm font-semibold text-[#2B2F36]"
+                >
+                  Masa Simpan Data (Auto-Cleanup)
+                </Label>
+                <select
+                  id="event-retention"
+                  value={retentionMonths}
+                  onChange={(e) =>
+                    setRetentionMonths(
+                      Number(e.target.value) as RetentionMonths
+                    )
+                  }
+                  disabled={isPending}
+                  className="flex h-9 rounded-md border border-input bg-white px-3 text-sm font-medium shadow-xs outline-none"
+                >
+                  {ALLOWED_RETENTION_MONTHS.map((m) => (
+                    <option key={m} value={m}>
+                      {m} bulan setelah selesai
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p className="text-xs leading-relaxed text-amber-900/90">
+                Untuk menjaga keamanan &amp; privasi, seluruh data operasional
+                (nilai, peserta, juri, link rekap, dan file e-sertifikat) tidak
+                disimpan selamanya dan akan{" "}
+                <strong>
+                  dihapus otomatis pada{" "}
+                  {formatRetentionDate(
+                    computeDataPurgeAt(
+                      eventEndDate || eventDate
+                        ? new Date(eventEndDate || eventDate)
+                        : null,
+                      retentionMonths
+                    )
+                  )}
+                </strong>
+                . Ringkasan super ringan (nama pemenang &amp; jumlah peserta)
+                tetap disimpan sebagai arsip.
+              </p>
             </div>
 
             <div className="space-y-2">

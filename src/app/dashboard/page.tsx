@@ -15,6 +15,11 @@ import { requireUser } from "@/core/auth/session";
 import { formatRupiah } from "@/core/cart";
 import { getEventStatusLabel, type EventStatus } from "@/core/events";
 import { isEventResetEnabled } from "@/core/events/feature-flags";
+import {
+  formatRetentionDate,
+  getDaysUntilPurge,
+  type ArchivedEventSummary,
+} from "@/core/events/retention";
 import { getPaymentStatusLabel } from "@/core/payments/config";
 import { isEventPaymentUnlocked } from "@/core/payments/guard";
 import { prisma } from "@/lib/prisma";
@@ -111,6 +116,15 @@ export default async function DashboardPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {events.map((event) => {
               const unlocked = isEventPaymentUnlocked(event);
+              const isPurged = Boolean(event.dataPurgedAt);
+              const daysLeft = !isPurged
+                ? getDaysUntilPurge(event.dataPurgeAt)
+                : null;
+              const isExpiringSoon = daysLeft !== null && daysLeft <= 14;
+              const archived = isPurged
+                ? (event.archivedSummary as ArchivedEventSummary | null)
+                : null;
+
               return (
                 <Card
                   key={event.id}
@@ -167,25 +181,80 @@ export default async function DashboardPage() {
                     </CardDescription>
                   </CardHeader>
 
-                  <CardContent className="grid grid-cols-3 gap-2 text-center text-xs">
-                    <div className="rounded-lg bg-[#F8F9FA] p-2">
-                      <p className="font-bold text-foreground">
-                        {event._count.categories}
-                      </p>
-                      <p className="text-muted-foreground">Jenjang</p>
-                    </div>
-                    <div className="rounded-lg bg-[#F8F9FA] p-2">
-                      <p className="font-bold text-foreground">
-                        {event._count.participants}
-                      </p>
-                      <p className="text-muted-foreground">Peserta</p>
-                    </div>
-                    <div className="rounded-lg bg-[#F8F9FA] p-2">
-                      <p className="font-bold text-foreground">
-                        {event._count.judges}
-                      </p>
-                      <p className="text-muted-foreground">Juri</p>
-                    </div>
+                  <CardContent className="space-y-2.5 text-xs">
+                    {isPurged ? (
+                      <div className="space-y-2 rounded-lg border bg-[#F8F9FA] p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[#2B2F36]">
+                            Arsip Ringkas
+                          </span>
+                          <span className="text-[11px] text-muted-foreground">
+                            Dibersihkan {formatRetentionDate(event.dataPurgedAt)}
+                          </span>
+                        </div>
+                        {archived && archived.categories.length > 0 ? (
+                          <div className="space-y-1.5 text-[11px] text-muted-foreground">
+                            <p>
+                              {archived.totalParticipants} peserta ·{" "}
+                              {archived.totalJudges} juri
+                            </p>
+                            {archived.categories.slice(0, 2).map((cat) => (
+                              <p key={cat.name} className="truncate">
+                                <strong className="text-[#2B2F36]">
+                                  {cat.name}:
+                                </strong>{" "}
+                                {cat.winners
+                                  .slice(0, 2)
+                                  .map((w) => `${w.title} ${w.participantName}`)
+                                  .join(", ") || "—"}
+                              </p>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-muted-foreground">
+                            Data operasional telah dibersihkan otomatis sesuai
+                            masa simpan.
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-3 gap-2 text-center">
+                          <div className="rounded-lg bg-[#F8F9FA] p-2">
+                            <p className="font-bold text-foreground">
+                              {event._count.categories}
+                            </p>
+                            <p className="text-muted-foreground">Jenjang</p>
+                          </div>
+                          <div className="rounded-lg bg-[#F8F9FA] p-2">
+                            <p className="font-bold text-foreground">
+                              {event._count.participants}
+                            </p>
+                            <p className="text-muted-foreground">Peserta</p>
+                          </div>
+                          <div className="rounded-lg bg-[#F8F9FA] p-2">
+                            <p className="font-bold text-foreground">
+                              {event._count.judges}
+                            </p>
+                            <p className="text-muted-foreground">Juri</p>
+                          </div>
+                        </div>
+
+                        {event.dataPurgeAt ? (
+                          <p
+                            className={
+                              isExpiringSoon
+                                ? "rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-800"
+                                : "text-[11px] text-muted-foreground"
+                            }
+                          >
+                            {isExpiringSoon
+                              ? `H-${Math.max(0, daysLeft)}! Data dihapus otomatis ${formatRetentionDate(event.dataPurgeAt)} — segera unduh Berita Acara & E-Sertifikat.`
+                              : `Auto-cleanup: ${formatRetentionDate(event.dataPurgeAt)}`}
+                          </p>
+                        ) : null}
+                      </>
+                    )}
                   </CardContent>
 
                   <CardFooter className="flex items-center justify-between border-t pt-3">

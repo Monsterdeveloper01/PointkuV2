@@ -54,6 +54,7 @@ export interface JudgeListItem {
   categoryIds: string[];
   canManagePenalty: boolean;
   canManageBracket: boolean;
+  canManageTimer: boolean;
   criteriaAssignments: CriteriaAssignments;
 }
 
@@ -98,6 +99,7 @@ export function JudgeManager({
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [canManagePenalty, setCanManagePenalty] = useState(false);
   const [canManageBracket, setCanManageBracket] = useState(false);
+  const [canManageTimer, setCanManageTimer] = useState(false);
   const [criteriaDraft, setCriteriaDraft] = useState<CriteriaAssignments>({});
 
   // Edit modal state
@@ -106,6 +108,7 @@ export function JudgeManager({
   const [editCategoryIds, setEditCategoryIds] = useState<string[]>([]);
   const [editCanManagePenalty, setEditCanManagePenalty] = useState(false);
   const [editCanManageBracket, setEditCanManageBracket] = useState(false);
+  const [editCanManageTimer, setEditCanManageTimer] = useState(false);
   const [editCriteriaDraft, setEditCriteriaDraft] =
     useState<CriteriaAssignments>({});
 
@@ -184,6 +187,7 @@ export function JudgeManager({
         criteriaAssignments: cleanedAssignments,
         canManagePenalty,
         canManageBracket,
+        canManageTimer,
       });
 
       if (!result.ok) {
@@ -196,6 +200,7 @@ export function JudgeManager({
       setSelectedCategoryIds([]);
       setCanManagePenalty(false);
       setCanManageBracket(false);
+      setCanManageTimer(false);
       setCriteriaDraft({});
       setMessage({ type: "success", text: "Juri berhasil didaftarkan." });
       router.refresh();
@@ -208,6 +213,7 @@ export function JudgeManager({
     setEditCategoryIds([...judge.categoryIds]);
     setEditCanManagePenalty(judge.canManagePenalty);
     setEditCanManageBracket(judge.canManageBracket);
+    setEditCanManageTimer(judge.canManageTimer);
     setEditCriteriaDraft(parseCriteriaAssignments(judge.criteriaAssignments));
   }
 
@@ -235,7 +241,8 @@ export function JudgeManager({
         editAllCategories ? [] : editCategoryIds,
         cleanedAssignments,
         editCanManagePenalty,
-        editCanManageBracket
+        editCanManageBracket,
+        editCanManageTimer
       );
       setEditingJudge(null);
       if (!result.ok) {
@@ -453,6 +460,26 @@ export function JudgeManager({
               </span>
             </label>
 
+            <label
+              htmlFor="judge-can-timer"
+              className="flex cursor-pointer items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-sm font-medium text-[#2B2F36]"
+            >
+              <Checkbox
+                id="judge-can-timer"
+                checked={canManageTimer}
+                onCheckedChange={(checked) =>
+                  setCanManageTimer(checked === true)
+                }
+                disabled={isPending}
+              />
+              <span>
+                Timekeeper (Timer Lapangan)
+                <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                  — izinkan jalankan stopwatch &amp; penalti waktu di /juri
+                </span>
+              </span>
+            </label>
+
             {hasBracketModule ? (
               <label
                 htmlFor="judge-can-bracket"
@@ -567,6 +594,14 @@ export function JudgeManager({
                               className="border-red-300 bg-red-50 text-[11px] font-medium text-[#D6000D]"
                             >
                               Pengawas Penalti
+                            </Badge>
+                          ) : null}
+                          {judge.canManageTimer ? (
+                            <Badge
+                              variant="outline"
+                              className="border-emerald-300 bg-emerald-50 text-[11px] font-medium text-emerald-700"
+                            >
+                              Timekeeper
                             </Badge>
                           ) : null}
                           {judge.canManageBracket ? (
@@ -687,6 +722,21 @@ export function JudgeManager({
                 disabled={isPending}
               />
               <span>Pengawas Pengurangan Nilai (Penalti)</span>
+            </label>
+
+            <label
+              htmlFor="edit-can-timer"
+              className="flex cursor-pointer items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-sm font-medium text-[#2B2F36]"
+            >
+              <Checkbox
+                id="edit-can-timer"
+                checked={editCanManageTimer}
+                onCheckedChange={(checked) =>
+                  setEditCanManageTimer(checked === true)
+                }
+                disabled={isPending}
+              />
+              <span>Timekeeper (Timer Lapangan)</span>
             </label>
 
             {hasBracketModule ? (

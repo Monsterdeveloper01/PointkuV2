@@ -83,6 +83,7 @@ export default async function EventJudgesPage({
           categoryIds: j.categoryIds,
           canManagePenalty: j.canManagePenalty,
           canManageBracket: j.canManageBracket,
+          canManageTimer: j.canManageTimer,
           criteriaAssignments: parseCriteriaAssignments(j.criteriaAssignments),
         }))}
       />
