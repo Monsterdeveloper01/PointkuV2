@@ -12,6 +12,7 @@ import {
   Clock,
   Copy,
   Info,
+  ReceiptText,
   ShieldCheck,
   Upload,
 } from "lucide-react";
@@ -373,33 +374,50 @@ export function AddModulesFlow({
                     </p>
                   ) : null}
                 </div>
-                <Badge
-                  variant={
-                    order.paymentStatus === "APPROVED"
-                      ? "default"
-                      : order.paymentStatus === "REJECTED"
-                        ? "destructive"
-                        : "secondary"
-                  }
-                  className={
-                    order.paymentStatus === "APPROVED"
-                      ? "shrink-0 bg-emerald-600 text-white"
-                      : order.paymentStatus === "PENDING"
-                        ? "shrink-0 gap-1 bg-amber-100 text-amber-800 hover:bg-amber-100"
-                        : "shrink-0"
-                  }
-                >
-                  {order.paymentStatus === "PENDING" ? (
-                    <>
-                      <Clock className="size-3" />
-                      Menunggu Verifikasi
-                    </>
-                  ) : order.paymentStatus === "APPROVED" ? (
-                    "Disetujui & Aktif"
-                  ) : (
-                    "Ditolak"
-                  )}
-                </Badge>
+                <div className="flex shrink-0 items-center gap-2">
+                  {order.paymentStatus === "APPROVED" ? (
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="h-7 gap-1 bg-white px-2 text-xs"
+                    >
+                      <Link
+                        href={`/events/${eventId}/receipt?addonOrderId=${encodeURIComponent(order.id)}`}
+                      >
+                        <ReceiptText className="size-3.5 text-[#2B468B]" />
+                        Kuitansi
+                      </Link>
+                    </Button>
+                  ) : null}
+                  <Badge
+                    variant={
+                      order.paymentStatus === "APPROVED"
+                        ? "default"
+                        : order.paymentStatus === "REJECTED"
+                          ? "destructive"
+                          : "secondary"
+                    }
+                    className={
+                      order.paymentStatus === "APPROVED"
+                        ? "shrink-0 bg-emerald-600 text-white"
+                        : order.paymentStatus === "PENDING"
+                          ? "shrink-0 gap-1 bg-amber-100 text-amber-800 hover:bg-amber-100"
+                          : "shrink-0"
+                    }
+                  >
+                    {order.paymentStatus === "PENDING" ? (
+                      <>
+                        <Clock className="size-3" />
+                        Menunggu Verifikasi
+                      </>
+                    ) : order.paymentStatus === "APPROVED" ? (
+                      "Disetujui & Aktif"
+                    ) : (
+                      "Ditolak"
+                    )}
+                  </Badge>
+                </div>
               </div>
             ))}
           </CardContent>

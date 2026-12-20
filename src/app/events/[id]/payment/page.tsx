@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ReceiptText } from "lucide-react";
 import { PaymentUploadPanel } from "@/components/payment-upload-panel";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/core/auth/session";
@@ -77,13 +77,21 @@ export default async function StandaloneEventPaymentPage({
               </Link>
             </Button>
             {unlocked ? (
-              <Button
-                asChild
-                size="sm"
-                className="bg-[#2B468B] text-white hover:bg-[#233A73]"
-              >
-                <Link href={`/events/${event.id}`}>Buka Panel Event</Link>
-              </Button>
+              <>
+                <Button asChild variant="outline" size="sm" className="gap-1.5">
+                  <Link href={`/events/${event.id}/receipt`}>
+                    <ReceiptText className="size-4 text-[#2B468B]" />
+                    Kuitansi (PDF)
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  size="sm"
+                  className="bg-[#2B468B] text-white hover:bg-[#233A73]"
+                >
+                  <Link href={`/events/${event.id}`}>Buka Panel Event</Link>
+                </Button>
+              </>
             ) : null}
           </div>
         </div>

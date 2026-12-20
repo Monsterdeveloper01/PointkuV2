@@ -20,10 +20,10 @@ export interface JudgeSessionCookie {
   pin: string;
 }
 
-export async function createJudgeSession(
+export async function signJudgeSessionToken(
   data: JudgeSessionCookie
-): Promise<void> {
-  const token = await new SignJWT({
+): Promise<string> {
+  return new SignJWT({
     eventId: data.eventId,
     judgeId: data.judgeId,
     judgeName: data.judgeName,
@@ -33,6 +33,12 @@ export async function createJudgeSession(
     .setIssuedAt()
     .setExpirationTime("12h")
     .sign(getJudgeJwtSecret());
+}
+
+export async function createJudgeSession(
+  data: JudgeSessionCookie
+): Promise<void> {
+  const token = await signJudgeSessionToken(data);
 
   const cookieStore = await cookies();
   cookieStore.set(JUDGE_SESSION_COOKIE, token, {

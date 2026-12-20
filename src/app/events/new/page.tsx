@@ -64,8 +64,8 @@ export default async function NewEventPage({
           Buat Event Baru
         </h1>
         <p className="text-sm text-muted-foreground">
-          Isi detail lomba, pilih modul sesuai kebutuhan, lalu aktifkan lewat
-          checkout simulasi.
+          Isi detail lomba, pilih modul sesuai kebutuhan, lalu lanjutkan ke
+          halaman pembayaran untuk verifikasi &amp; aktivasi event.
         </p>
       </div>
 

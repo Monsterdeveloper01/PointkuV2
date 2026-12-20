@@ -476,4 +476,29 @@ export const USER_MANUAL_SECTIONS: ManualSection[] = [
       },
     ],
   },
+  {
+    id: "kuitansi-dan-kebijakan",
+    category: "Portal & Laporan",
+    title: "15. Kuitansi Pembayaran Resmi & Kebijakan Layanan",
+    badge: "Bawaan",
+    summary:
+      "Unduh kuitansi resmi berstempel LUNAS (PDF) untuk setiap pembayaran event awal maupun tambahan add-on yang sudah disetujui admin.",
+    steps: [
+      {
+        heading: "Download Kuitansi Event Awal",
+        detail:
+          "Setelah pembayaran event disetujui, buka halaman Pembayaran (/events/[id]/payment) lalu klik tombol 'Kuitansi (PDF)' untuk mencetak atau menyimpan sebagai PDF.",
+      },
+      {
+        heading: "Download Kuitansi Tambah Modul (Add-on)",
+        detail:
+          "Di halaman Tambah Modul (/events/[id]/modules/add), setiap pengajuan berstatus 'Disetujui & Aktif' memiliki tombol 'Kuitansi' di sebelah kanan.",
+      },
+      {
+        heading: "Cek Kebijakan Privasi & Ketentuan",
+        detail:
+          "Seluruh aturan privasi data, pembagian tanggung jawab antara PointKu dan panitia, jadwal retensi otomatis, serta ketentuan refund dapat dibaca kapan saja di halaman /kebijakan.",
+      },
+    ],
+  },
 ];

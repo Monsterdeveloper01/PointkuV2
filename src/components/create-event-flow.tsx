@@ -276,9 +276,10 @@ export function CreateEventFlow({
       <div className="lg:col-span-1">
         <Card className="sticky top-20">
           <CardHeader>
-            <CardTitle>Checkout Simulasi</CardTitle>
+            <CardTitle>Ringkasan Pembayaran</CardTitle>
             <CardDescription>
-              Model pay-per-event tanpa pembayaran nyata (mode simulasi).
+              Model pay-per-event. Lanjutkan ke halaman pembayaran untuk upload
+              bukti transfer &amp; verifikasi admin.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -321,9 +322,7 @@ export function CreateEventFlow({
                 disabled={isPending || selectedIds.length === 0}
               >
                 <CreditCard className="size-4" />
-                {isPending
-                  ? "Memproses..."
-                  : "Bayar & Aktifkan Event (Simulasi)"}
+                {isPending ? "Memproses..." : "Lanjut ke Pembayaran"}
               </Button>
               <Button
                 variant="outline"

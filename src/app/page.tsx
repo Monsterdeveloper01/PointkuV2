@@ -449,7 +449,23 @@ export default async function HomePage() {
       </section>
 
       <footer className="border-t bg-[#F8FAFC] px-4 py-6 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} PointKu — Platform Penilaian Lomba Modular.
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 sm:flex-row">
+          <span>
+            © {new Date().getFullYear()} PointKu — Platform Penilaian Lomba
+            Modular.
+          </span>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <Link href="/demo" className="hover:text-[#2B468B]">
+              Live Demo
+            </Link>
+            <Link href="/panduan" className="hover:text-[#2B468B]">
+              Panduan
+            </Link>
+            <Link href="/kebijakan" className="hover:text-[#2B468B]">
+              Kebijakan Privasi &amp; Ketentuan
+            </Link>
+          </div>
+        </div>
       </footer>
     </main>
   );

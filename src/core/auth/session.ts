@@ -32,12 +32,16 @@ export async function verifyPassword(
   return bcrypt.compare(password, hash);
 }
 
-export async function createAuthSession(userId: string): Promise<void> {
-  const token = await new SignJWT({ sub: userId })
+export async function signAuthSessionToken(userId: string): Promise<string> {
+  return new SignJWT({ sub: userId })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("7d")
     .sign(getJwtSecret());
+}
+
+export async function createAuthSession(userId: string): Promise<void> {
+  const token = await signAuthSessionToken(userId);
 
   const cookieStore = await cookies();
   cookieStore.set(AUTH_COOKIE_NAME, token, {
