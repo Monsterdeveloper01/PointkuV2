@@ -62,7 +62,8 @@ const isStale =
     typeof (cached as unknown as Record<string, unknown>).match === "undefined" ||
     typeof (cached as unknown as Record<string, unknown>).penaltyRule === "undefined" ||
     typeof (cached as unknown as Record<string, unknown>).penaltyLog === "undefined" ||
-    typeof (cached as unknown as Record<string, unknown>).awardRule === "undefined");
+    typeof (cached as unknown as Record<string, unknown>).awardRule === "undefined" ||
+    typeof (cached as unknown as Record<string, unknown>).certificateTemplate === "undefined");
 
 const instance = !cached || isStale ? createPrismaClient() : { client: cached, schema: currentSchema };
 

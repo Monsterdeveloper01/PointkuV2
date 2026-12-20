@@ -45,6 +45,7 @@ export interface EventSidebarProps {
   hasRubric: boolean;
   hasLeaderboard: boolean;
   hasBracket: boolean;
+  hasCertificate?: boolean;
 }
 
 export function EventSidebarShell({
@@ -131,6 +132,16 @@ export function EventSidebarShell({
           },
         ]
       : []),
+    ...(sidebar.hasCertificate
+      ? [
+          {
+            label: "E-Sertifikat",
+            href: `${basePath}/certificates`,
+            icon: Award,
+            external: false,
+          },
+        ]
+      : []),
     ...(sidebar.hasLeaderboard
       ? [
           {
@@ -147,12 +158,6 @@ export function EventSidebarShell({
           },
         ]
       : []),
-    {
-      label: "Tambah Modul",
-      href: `${basePath}/modules/add`,
-      icon: PlusCircle,
-      external: false,
-    },
   ];
 
   function isActive(href: string, exact: boolean) {
@@ -300,10 +305,35 @@ export function EventSidebarShell({
           </div>
         ) : null}
 
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Akses Cepat
           </p>
+          <Link
+            href={`${basePath}/modules/add`}
+            onClick={() => setMobileOpen(false)}
+            className={cn(
+              "group flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-sm font-semibold transition-colors",
+              isActive(`${basePath}/modules/add`, false)
+                ? "border-[#2B468B] bg-[#2B468B] text-white shadow-xs"
+                : "border-[#2B468B]/30 bg-[#EEF2FA] text-[#2B468B] hover:bg-[#2B468B] hover:text-white"
+            )}
+          >
+            <span className="flex items-center gap-2.5">
+              <PlusCircle className="size-4" />
+              Tambah Modul
+            </span>
+            <span
+              className={cn(
+                "rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+                isActive(`${basePath}/modules/add`, false)
+                  ? "bg-white/20 text-white"
+                  : "bg-[#D6000D] text-white group-hover:bg-white/20"
+              )}
+            >
+              Add-on
+            </span>
+          </Link>
           <Link
             href="/juri"
             target="_blank"

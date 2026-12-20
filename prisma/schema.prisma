@@ -63,8 +63,9 @@ model Event {
   scores       Score[]
   matches      Match[]
   penaltyRules PenaltyRule[]
-  penaltyLogs  PenaltyLog[]
-  awardRules   AwardRule[]
+  penaltyLogs          PenaltyLog[]
+  awardRules           AwardRule[]
+  certificateTemplates CertificateTemplate[]
 
   @@index([userId])
 }
@@ -221,4 +222,21 @@ model AwardRule {
   category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@index([eventId, categoryId])
+}
+
+model CertificateTemplate {
+  id           String   @id @default(cuid())
+  eventId      String
+  name         String
+  categoryId   String?
+  targetType   String   @default("ALL")
+  backgroundUrl String
+  canvasWidth  Int      @default(1920)
+  canvasHeight Int      @default(1357)
+  elements     Json     @default("[]")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  event        Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
 }

@@ -164,6 +164,35 @@ export const USER_MANUAL_SECTIONS: ManualSection[] = [
     ],
   },
   {
+    id: "sertifikat",
+    category: "Modul Aktif",
+    title: "6. Modul E-Sertifikat Otomatis",
+    badge: "Rp15.000",
+    summary:
+      "Upload desain sertifikat Anda sendiri, atur posisi teks & QR Code dengan mini-editor drag & drop, lalu unduh satuan (PDF/PNG) atau massal (.ZIP) langsung dari browser.",
+    steps: [
+      {
+        heading: "Upload Template & Atur Layer di Mini-Editor",
+        detail:
+          "Buka menu E-Sertifikat (/events/[id]/certificates), klik Upload Template (PNG/JPG/WEBP maks. 8 MB), lalu tambahkan variabel otomatis seperti {{nama_peserta}}, {{gelar_juara}}, {{jenjang}}, {{kode_sertifikat}}, atau QR Code Verifikasi. Geser elemen bebas di atas kanvas (dilengkapi garis bantu rata tengah) dan atur font Google Fonts, ukuran, bold/italic/underline, warna, spasi huruf, shadow, serta lebar kotak teks di Inspector kanan.",
+      },
+      {
+        heading: "Preview Data Asli & Simpan Template",
+        detail:
+          "Gunakan dropdown 'Preview Data Asli' di atas kanvas untuk melihat hasil akhir menggunakan nama pemenang atau peserta nyata sebelum menyimpan template. Anda bisa membuat banyak template berbeda (misal khusus Juara Utama vs seluruh Peserta).",
+      },
+      {
+        heading: "Generate Satuan atau Massal (.ZIP) & QR Verifikasi",
+        detail:
+          "Buka tab 'Generate & Download' untuk menarik otomatis daftar pemenang dari AwardRule/Bracket atau seluruh peserta. Isi variabel kustom bila ada, lalu klik PDF/PNG per baris atau 'Generate & Download Semua (.ZIP)'. Setiap QR Code otomatis mengarah ke halaman verifikasi publik /verify/[kode].",
+      },
+    ],
+    tips: [
+      "Seluruh proses render PDF/PNG/ZIP berjalan di browser Anda (client-side HTML5 Canvas), sehingga hasil tajam WYSIWYG dan tidak membebani RAM server.",
+      "Gunakan fitur 'Lebar Box (%)' agar nama sekolah/instansi yang panjang otomatis terbungkus rapi dan tidak keluar dari pinggiran sertifikat.",
+    ],
+  },
+  {
     id: "portal-juri",
     category: "Portal & Laporan",
     title: "6. Portal Juri (/juri)",

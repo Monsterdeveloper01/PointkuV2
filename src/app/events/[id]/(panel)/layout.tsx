@@ -61,6 +61,7 @@ export default async function EventPanelLayout({
         hasRubric: moduleSlugs.has("rubric"),
         hasLeaderboard: moduleSlugs.has("leaderboard"),
         hasBracket: moduleSlugs.has("bracket"),
+        hasCertificate: moduleSlugs.has("certificate"),
       }}
     >
       {children}
