@@ -144,7 +144,7 @@ export default async function HomePage() {
                 className="gap-2 bg-primary px-6 text-primary-foreground shadow-sm transition-transform duration-150 hover:bg-primary/90 active:scale-[0.97]"
               >
                 <Link href="/register">
-                  Buat Event Gratis
+                  Buat Event · Mulai Rp50.000
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>

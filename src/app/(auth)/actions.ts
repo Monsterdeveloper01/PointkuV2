@@ -12,8 +12,19 @@ import {
   validateLoginInput,
   validateRegisterInput,
 } from "@/core/auth/validation";
+import {
+  checkRateLimit,
+  clearRateLimit,
+  formatWaitTime,
+  recordRateLimitHit,
+} from "@/core/security/rate-limit";
+import { getRequestClientIp } from "@/core/security/request-ip";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+
+const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
+const DUMMY_PASSWORD_HASH =
+  "$2b$10$CwTycUXWue0Thq9StjUM0uJ8l1Q.7fY3Q2z8vZ5bH1N9kM4pR6tGa";
 
 export type AuthActionResult = { ok: true; redirectTo: string } | { ok: false; error: string };
 
@@ -33,6 +44,17 @@ export async function registerAction(input: {
   if (!validated.ok) {
     return { ok: false, error: validated.error };
   }
+
+  const ip = await getRequestClientIp();
+  const registerLimitKey = `register:${ip}`;
+  const registerCheck = checkRateLimit(registerLimitKey, 5);
+  if (!registerCheck.allowed) {
+    return {
+      ok: false,
+      error: `Terlalu banyak percobaan pendaftaran. Silakan tunggu ${formatWaitTime(registerCheck.retryAfterSeconds)}.`,
+    };
+  }
+  recordRateLimitHit(registerLimitKey, FIFTEEN_MINUTES_MS);
 
   const cleanModuleIds = Array.isArray(input.selectedModuleIds)
     ? Array.from(
@@ -91,6 +113,26 @@ export async function loginAction(input: {
     return { ok: false, error: validated.error };
   }
 
+  const ip = await getRequestClientIp();
+  const ipKey = `login-ip:${ip}`;
+  const pairKey = `login:${ip}:${validated.data.email}`;
+
+  const ipCheck = checkRateLimit(ipKey, 20);
+  if (!ipCheck.allowed) {
+    return {
+      ok: false,
+      error: `Terlalu banyak percobaan masuk. Coba lagi dalam ${formatWaitTime(ipCheck.retryAfterSeconds)}.`,
+    };
+  }
+
+  const pairCheck = checkRateLimit(pairKey, 5);
+  if (!pairCheck.allowed) {
+    return {
+      ok: false,
+      error: `Akun sementara terkunci karena terlalu banyak percobaan gagal. Coba lagi dalam ${formatWaitTime(pairCheck.retryAfterSeconds)}.`,
+    };
+  }
+
   try {
     const user = await prisma.user.findUnique({
       where: { email: validated.data.email },
@@ -98,6 +140,10 @@ export async function loginAction(input: {
     });
 
     if (!user) {
+      // Constant-time mitigation against timing-based email enumeration
+      await verifyPassword(validated.data.password, DUMMY_PASSWORD_HASH);
+      recordRateLimitHit(ipKey, FIFTEEN_MINUTES_MS);
+      recordRateLimitHit(pairKey, FIFTEEN_MINUTES_MS);
       return { ok: false, error: "Email atau password tidak sesuai." };
     }
 
@@ -106,9 +152,12 @@ export async function loginAction(input: {
       user.passwordHash
     );
     if (!match) {
+      recordRateLimitHit(ipKey, FIFTEEN_MINUTES_MS);
+      recordRateLimitHit(pairKey, FIFTEEN_MINUTES_MS);
       return { ok: false, error: "Email atau password tidak sesuai." };
     }
 
+    clearRateLimit(pairKey);
     await createAuthSession(user.id);
     revalidatePath("/");
     return { ok: true, redirectTo: safeNextPath(input.next, "/dashboard") };

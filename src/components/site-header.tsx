@@ -91,7 +91,7 @@ export async function SiteHeader() {
                 size="sm"
                 className="bg-primary text-primary-foreground transition-transform duration-150 hover:bg-primary/90 active:scale-[0.97]"
               >
-                <Link href="/register">Buat Event Gratis</Link>
+                <Link href="/register">Buat Event · Mulai Rp50rb</Link>
               </Button>
             </>
           )}

@@ -144,7 +144,7 @@ export default function UserManualPage() {
                 className="gap-1.5 bg-white text-[#1F356E] hover:bg-white/90"
               >
                 <Link href="/register">
-                  Buat Event Gratis
+                  Buat Event · Mulai Rp50.000
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>

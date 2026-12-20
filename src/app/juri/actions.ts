@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import type { ActionResult } from "@/app/events/actions";
 import {
   canJudgeAccessCategory,
@@ -10,9 +9,17 @@ import {
   sanitizeJudgePin,
 } from "@/core/judge-auth";
 import {
-  JUDGE_SESSION_COOKIE,
+  createJudgeSession,
+  destroyJudgeSession,
   verifyActiveJudgeSession,
 } from "@/core/judge-auth/session";
+import {
+  checkRateLimit,
+  clearRateLimit,
+  formatWaitTime,
+  recordRateLimitHit,
+} from "@/core/security/rate-limit";
+import { getRequestClientIp } from "@/core/security/request-ip";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
@@ -46,20 +53,29 @@ export async function enterJudgePortalAction(input: {
     return { ok: false, error: "Nama juri harus 2–80 karakter." };
   }
 
+  const ip = await getRequestClientIp();
+  const limitKey = `juri-login:${ip}`;
+  const limitCheck = checkRateLimit(limitKey, 8);
+  if (!limitCheck.allowed) {
+    return {
+      ok: false,
+      error: `Terlalu banyak percobaan masuk juri. Silakan tunggu ${formatWaitTime(limitCheck.retryAfterSeconds)}.`,
+    };
+  }
+
+  const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
+
   try {
     const event = await prisma.event.findFirst({
       where: { judgePin: pin },
       select: { id: true, status: true },
     });
 
-    if (!event) {
-      return { ok: false, error: "Kode PIN event tidak ditemukan." };
-    }
-
-    if (event.status !== "ACTIVE") {
+    if (!event || event.status !== "ACTIVE") {
+      recordRateLimitHit(limitKey, FIFTEEN_MINUTES_MS);
       return {
         ok: false,
-        error: "Event ini belum aktif atau sudah diarsipkan oleh panitia.",
+        error: "Kode PIN event atau nama juri tidak sesuai.",
       };
     }
 
@@ -72,29 +88,20 @@ export async function enterJudgePortalAction(input: {
     });
 
     if (!judge) {
+      recordRateLimitHit(limitKey, FIFTEEN_MINUTES_MS);
       return {
         ok: false,
-        error:
-          "Nama juri tidak terdaftar di Master Juri event ini. Pastikan ejaan sesuai atau hubungi panitia.",
+        error: "Kode PIN event atau nama juri tidak sesuai.",
       };
     }
 
-    const cookieStore = await cookies();
-    cookieStore.set(
-      JUDGE_SESSION_COOKIE,
-      JSON.stringify({
-        eventId: event.id,
-        judgeId: judge.id,
-        judgeName: judge.name,
-        pin,
-      }),
-      {
-        httpOnly: true,
-        sameSite: "lax",
-        path: "/",
-        maxAge: 60 * 60 * 12,
-      }
-    );
+    clearRateLimit(limitKey);
+    await createJudgeSession({
+      eventId: event.id,
+      judgeId: judge.id,
+      judgeName: judge.name,
+      pin,
+    });
 
     revalidatePath("/juri");
     return { ok: true };
@@ -105,8 +112,7 @@ export async function enterJudgePortalAction(input: {
 }
 
 export async function leaveJudgePortalAction(): Promise<void> {
-  const cookieStore = await cookies();
-  cookieStore.delete(JUDGE_SESSION_COOKIE);
+  await destroyJudgeSession();
   revalidatePath("/juri");
 }
 
