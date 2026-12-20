@@ -304,4 +304,68 @@ export const USER_MANUAL_SECTIONS: ManualSection[] = [
       },
     ],
   },
+  {
+    id: "link-rekap-privat",
+    category: "Portal & Laporan",
+    title: "10. Link Rekapitulasi Nilai Privat per Peserta",
+    badge: "Gratis / Bawaan",
+    summary:
+      "Bagikan rincian nilai per juri, catatan evaluasi, dan log penalti ke PJ masing-masing sekolah melalui URL acak unik yang privat tanpa perlu login.",
+    steps: [
+      {
+        heading: "Buka Tab Link Rekap Peserta",
+        detail:
+          "Masuk ke menu Berita Acara & Export (/events/[id]/reports), lalu pilih tab 'Link Rekap Peserta'.",
+      },
+      {
+        heading: "Atur Akses & Privasi Juri",
+        detail:
+          "Gunakan saklar 'Aktifkan Link Rekap' untuk membuka/menutup akses semua link event sekaligus. Panitia juga bisa memilih apakah nama asli juri ditampilkan (atau disamarkan menjadi Juri 1, Juri 2, dst.) dan apakah catatan evaluasi juri disertakan.",
+      },
+      {
+        heading: "Bagikan Link ke PJ Sekolah",
+        detail:
+          "Peserta baru otomatis mendapat token unik. Untuk peserta lama, klik 'Generate Token untuk Semua Peserta'. Gunakan tombol 'Salin Link', 'Salin Pesan WA', atau 'Export Daftar Link (CSV)' untuk mengirim ke PJ.",
+      },
+      {
+        heading: "Regenerate Jika Salah Kirim",
+        detail:
+          "Jika link terlanjur terkirim ke pihak yang salah, klik tombol Regenerate di baris peserta tersebut. Link lama otomatis tidak berlaku lagi.",
+      },
+    ],
+    tips: [
+      "Halaman /rekap/[token] otomatis dipasangi noindex agar tidak terindeks mesin pencari.",
+      "Setiap link hanya menampilkan nilai milik 1 peserta tersebut — data peserta lain, PIN juri, dan email panitia tidak pernah dikirim.",
+      "PJ bisa langsung menekan tombol 'Cetak / Simpan PDF' di halaman rekap untuk menyimpan arsip sekolah.",
+    ],
+  },
+  {
+    id: "monitor-nilai-live",
+    category: "Portal & Laporan",
+    title: "11. Monitor Nilai Live & Prediksi Juara (Khusus Panitia)",
+    badge: "Gratis / Bawaan",
+    summary:
+      "Pantau langsung seluruh nilai yang masuk dari juri, sum per kriteria, log penalti, dan prediksi juara sementara di setiap bidang dalam satu layar.",
+    steps: [
+      {
+        heading: "Buka Menu Monitor Nilai Live",
+        detail:
+          "Dari sidebar panitia di kelompok 'Hasil & Output', klik 'Monitor Nilai Live' (/events/[id]/live-recap), lalu pilih jenjang/divisi.",
+      },
+      {
+        heading: "Pantau Sum Kriteria & Prediksi Juara",
+        detail:
+          "Bagian atas menampilkan kartu prediksi juara per bidang sesuai aturan di 'Juara & Peringkat' (atau podium untuk Bracket). Tabel utama menampilkan sum nilai per kriteria utama, nilai mentah, penalti, nilai akhir, dan badge prediksi gelar.",
+      },
+      {
+        heading: "Lihat Rincian per Juri & Penalti",
+        detail:
+          "Klik baris peserta mana saja untuk membuka detail nilai tiap juri per sub-kriteria, catatan evaluasi, serta log pengurangan nilai tanpa meninggalkan halaman.",
+      },
+    ],
+    tips: [
+      "Halaman ini khusus panitia (terlindungi login) dan otomatis diperbarui setiap 10 detik saat tab aktif.",
+      "Gunakan tombol 'Matikan Auto-Refresh' bila ingin memeriksa angka statis sementara.",
+    ],
+  },
 ];

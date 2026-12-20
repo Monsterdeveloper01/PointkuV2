@@ -50,7 +50,17 @@ const eventFields = (
 )?._runtimeDataModel?.models?.Event?.fields;
 const missingEventPaymentField =
   Array.isArray(eventFields) &&
-  !eventFields.some((f) => f.name === "paymentStatus");
+  (!eventFields.some((f) => f.name === "paymentStatus") ||
+    !eventFields.some((f) => f.name === "isRecapLinkEnabled"));
+
+const participantFields = (
+  cached as unknown as {
+    _runtimeDataModel?: { models?: { Participant?: { fields?: { name: string }[] } } };
+  }
+)?._runtimeDataModel?.models?.Participant?.fields;
+const missingParticipantRecapField =
+  Array.isArray(participantFields) &&
+  !participantFields.some((f) => f.name === "recapToken");
 
 const isStale =
   cached !== undefined &&
@@ -58,6 +68,7 @@ const isStale =
     missingJudgeBracketField ||
     missingCategoryFormatField ||
     missingEventPaymentField ||
+    missingParticipantRecapField ||
     typeof (cached as unknown as Record<string, unknown>).user === "undefined" ||
     typeof (cached as unknown as Record<string, unknown>).match === "undefined" ||
     typeof (cached as unknown as Record<string, unknown>).penaltyRule === "undefined" ||

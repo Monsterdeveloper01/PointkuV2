@@ -13,6 +13,7 @@ export default function robots(): MetadataRoute.Robots {
           "/juri",
           "/events/",
           "/dashboard/",
+          "/rekap/",
           "/login",
           "/register",
           "/onboarding/",

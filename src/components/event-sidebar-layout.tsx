@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   ArrowLeft,
   Award,
   BookOpen,
@@ -142,6 +143,12 @@ export function EventSidebarShell({
     ];
 
     const outputItems: SidebarNavItem[] = [
+      {
+        label: "Monitor Nilai Live",
+        href: `${basePath}/live-recap`,
+        icon: Activity,
+        hint: "Sum & prediksi juara",
+      },
       {
         label: "Juara & Peringkat",
         href: `${basePath}/awards`,

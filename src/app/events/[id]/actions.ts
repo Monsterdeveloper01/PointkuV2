@@ -8,6 +8,7 @@ import {
   validateParticipantInput,
 } from "@/core/events/validation";
 import { parseCriteriaAssignments } from "@/core/judge-auth";
+import { generateRecapToken } from "@/core/participants/recap-token";
 import { isEventPaymentUnlocked } from "@/core/payments/guard";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -485,6 +486,7 @@ export async function addParticipantAction(
         categoryId: category.id,
         name: validated.data.name,
         code: validated.data.code,
+        recapToken: generateRecapToken(),
       },
       select: { id: true },
     });
@@ -601,6 +603,134 @@ export async function updateLeaderboardVisibilityAction(
     return {
       ok: false,
       error: "Gagal memperbarui pengaturan visibilitas leaderboard.",
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Private Participant Recap Links (Free Core Capability URLs)
+// ---------------------------------------------------------------------------
+
+export async function updateRecapSettingsAction(
+  eventId: string,
+  input: {
+    isRecapLinkEnabled: boolean;
+    showJudgeNamesInRecap: boolean;
+    showJudgeNotesInRecap: boolean;
+  }
+): Promise<ActionResult> {
+  const cleanEventId = eventId.trim();
+  if (!cleanEventId) {
+    return { ok: false, error: "ID event tidak valid." };
+  }
+
+  try {
+    if (!(await assertEventOwner(cleanEventId))) {
+      return { ok: false, error: "Akses ditolak atau event tidak ditemukan." };
+    }
+
+    await prisma.event.update({
+      where: { id: cleanEventId },
+      data: {
+        isRecapLinkEnabled: Boolean(input.isRecapLinkEnabled),
+        showJudgeNamesInRecap: Boolean(input.showJudgeNamesInRecap),
+        showJudgeNotesInRecap: Boolean(input.showJudgeNotesInRecap),
+      },
+    });
+
+    revalidateEventPaths(cleanEventId);
+    return { ok: true };
+  } catch (error) {
+    console.error("updateRecapSettingsAction error:", error);
+    return {
+      ok: false,
+      error: "Gagal menyimpan pengaturan link rekapitulasi.",
+    };
+  }
+}
+
+export async function backfillParticipantRecapTokensAction(
+  eventId: string
+): Promise<ActionResult<{ generatedCount: number }>> {
+  const cleanEventId = eventId.trim();
+  if (!cleanEventId) {
+    return { ok: false, error: "ID event tidak valid." };
+  }
+
+  try {
+    if (!(await assertEventOwner(cleanEventId))) {
+      return { ok: false, error: "Akses ditolak atau event tidak ditemukan." };
+    }
+
+    const missing = await prisma.participant.findMany({
+      where: { eventId: cleanEventId, recapToken: null },
+      select: { id: true },
+    });
+
+    if (missing.length === 0) {
+      return { ok: true, generatedCount: 0 };
+    }
+
+    await prisma.$transaction(
+      missing.map((p) =>
+        prisma.participant.update({
+          where: { id: p.id },
+          data: { recapToken: generateRecapToken() },
+        })
+      )
+    );
+
+    revalidateEventPaths(cleanEventId);
+    return { ok: true, generatedCount: missing.length };
+  } catch (error) {
+    console.error("backfillParticipantRecapTokensAction error:", error);
+    return {
+      ok: false,
+      error: "Gagal membuat token rekapitulasi peserta.",
+    };
+  }
+}
+
+export async function regenerateParticipantRecapTokenAction(
+  eventId: string,
+  participantId: string
+): Promise<ActionResult<{ token: string }>> {
+  const cleanEventId = eventId.trim();
+  const cleanParticipantId = participantId.trim();
+  if (!cleanEventId || !cleanParticipantId) {
+    return { ok: false, error: "Parameter regenerasi token tidak valid." };
+  }
+
+  try {
+    if (!(await assertEventOwner(cleanEventId))) {
+      return { ok: false, error: "Akses ditolak atau event tidak ditemukan." };
+    }
+
+    const existing = await prisma.participant.findFirst({
+      where: { id: cleanParticipantId, eventId: cleanEventId },
+      select: { id: true, recapToken: true },
+    });
+    if (!existing) {
+      return { ok: false, error: "Peserta tidak ditemukan." };
+    }
+
+    const newToken = generateRecapToken();
+    await prisma.participant.update({
+      where: { id: existing.id },
+      data: { recapToken: newToken },
+    });
+
+    revalidateEventPaths(cleanEventId);
+    if (existing.recapToken) {
+      revalidatePath(`/rekap/${existing.recapToken}`);
+    }
+    revalidatePath(`/rekap/${newToken}`);
+    return { ok: true, token: newToken };
+  } catch (error) {
+    console.error("regenerateParticipantRecapTokenAction error:", error);
+    return {
+      ok: false,
+      error: "Gagal memperbarui token link peserta.",
     };
   }
 }

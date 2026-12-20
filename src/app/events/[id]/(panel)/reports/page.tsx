@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Download, FileText } from "lucide-react";
+import { Download, FileText, Link2 } from "lucide-react";
 import { PrintReportButton } from "@/components/print-report-button";
+import { RecapLinkManager } from "@/components/recap-link-manager";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,10 +35,11 @@ export default async function EventReportsPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ categoryId?: string }>;
+  searchParams: Promise<{ categoryId?: string; tab?: string }>;
 }) {
   const { id } = await params;
-  const { categoryId: requestedCategoryId } = await searchParams;
+  const { categoryId: requestedCategoryId, tab } = await searchParams;
+  const activeTab = tab === "recap" ? "recap" : "report";
   const user = await requireUser(`/events/${id}/reports`);
 
   const event = await prisma.event.findFirst({
@@ -212,6 +214,22 @@ export default async function EventReportsPage({
   );
   const docNumber = `BA/${(event.eventDate ?? new Date()).getFullYear()}/${event.judgePin}`;
 
+  const allEventParticipants =
+    activeTab === "recap"
+      ? await prisma.participant.findMany({
+          where: { eventId: event.id },
+          orderBy: [{ category: { name: "asc" } }, { code: "asc" }],
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            categoryId: true,
+            recapToken: true,
+            category: { select: { name: true } },
+          },
+        })
+      : [];
+
   return (
     <div className="space-y-6">
       <div className="no-print flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -219,19 +237,19 @@ export default async function EventReportsPage({
           <div className="flex items-center gap-2">
             <FileText className="size-5 text-[#2B468B]" />
             <h1 className="text-2xl font-bold tracking-tight text-[#2B2F36]">
-              Berita Acara &amp; Export Resmi
+              Berita Acara &amp; Link Rekap
             </h1>
             <Badge variant="outline" className="border-emerald-500/40 bg-emerald-50 text-emerald-700">
               Gratis / Bawaan
             </Badge>
           </div>
           <p className="text-sm text-muted-foreground">
-            Unduh rekap CSV (siap buka di Excel) atau cetak Berita Acara resmi
-            ukuran A4 lengkap dengan lembar tanda tangan juri.
+            Cetak Berita Acara resmi A4, export Excel, atau bagikan link rekap
+            nilai privat per peserta/sekolah.
           </p>
         </div>
 
-        {activeCategory ? (
+        {activeTab === "report" && activeCategory ? (
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline" size="sm" className="gap-1.5 bg-white">
               <a href={excelUrl} download>
@@ -244,7 +262,69 @@ export default async function EventReportsPage({
         ) : null}
       </div>
 
-      {!activeCategory ? (
+      {/* Tab Switcher (hidden on print) */}
+      <div className="no-print inline-flex rounded-lg border bg-white p-1 shadow-xs">
+        <Button
+          asChild
+          size="sm"
+          variant={activeTab === "report" ? "default" : "ghost"}
+          className={
+            activeTab === "report"
+              ? "gap-1.5 bg-[#2B468B] text-white hover:bg-[#233A73]"
+              : "gap-1.5 text-muted-foreground"
+          }
+        >
+          <Link
+            href={
+              activeCategory
+                ? `/events/${event.id}/reports?categoryId=${encodeURIComponent(activeCategory.id)}`
+                : `/events/${event.id}/reports`
+            }
+          >
+            <FileText className="size-4" />
+            Berita Acara &amp; Export
+          </Link>
+        </Button>
+        <Button
+          asChild
+          size="sm"
+          variant={activeTab === "recap" ? "default" : "ghost"}
+          className={
+            activeTab === "recap"
+              ? "gap-1.5 bg-[#2B468B] text-white hover:bg-[#233A73]"
+              : "gap-1.5 text-muted-foreground"
+          }
+        >
+          <Link href={`/events/${event.id}/reports?tab=recap`}>
+            <Link2 className="size-4" />
+            Link Rekap Peserta
+          </Link>
+        </Button>
+      </div>
+
+      {activeTab === "recap" ? (
+        <RecapLinkManager
+          eventId={event.id}
+          eventTitle={event.title}
+          initialSettings={{
+            isRecapLinkEnabled: event.isRecapLinkEnabled,
+            showJudgeNamesInRecap: event.showJudgeNamesInRecap,
+            showJudgeNotesInRecap: event.showJudgeNotesInRecap,
+          }}
+          categories={event.categories.map((c) => ({
+            id: c.id,
+            name: c.name,
+          }))}
+          participants={allEventParticipants.map((p) => ({
+            id: p.id,
+            name: p.name,
+            code: p.code,
+            categoryId: p.categoryId,
+            categoryName: p.category.name,
+            recapToken: p.recapToken,
+          }))}
+        />
+      ) : !activeCategory ? (
         <Card className="no-print">
           <CardHeader>
             <CardTitle>Belum ada Jenjang / Divisi</CardTitle>

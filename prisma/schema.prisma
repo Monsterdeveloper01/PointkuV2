@@ -54,7 +54,10 @@ model Event {
   paymentUploadedAt   DateTime?
   paymentReviewedAt   DateTime?
   paymentRejectReason String?
-  createdAt           DateTime      @default(now())
+  isRecapLinkEnabled    Boolean  @default(false)
+  showJudgeNamesInRecap Boolean  @default(true)
+  showJudgeNotesInRecap Boolean  @default(true)
+  createdAt             DateTime @default(now())
   user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   modules      EventModule[]
   categories   Category[]
@@ -122,6 +125,7 @@ model Participant {
   categoryId String
   name       String
   code       String
+  recapToken String?  @unique
   createdAt  DateTime @default(now())
   event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
