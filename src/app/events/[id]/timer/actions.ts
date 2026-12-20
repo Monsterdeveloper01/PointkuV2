@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/events/actions";
+import { isDemoEventId, isDemoUserEmail } from "@/core/auth/demo";
 import { getCurrentUser } from "@/core/auth/session";
 import { isEventPaymentUnlocked } from "@/core/payments/guard";
 import type { Prisma } from "@/generated/prisma/client";
@@ -15,7 +16,7 @@ import {
 
 async function assertTimerOwner(eventId: string) {
   const user = await getCurrentUser();
-  if (!user) return null;
+  if (!user || isDemoUserEmail(user.email) || isDemoEventId(eventId)) return null;
   const event = await prisma.event.findFirst({
     where: { id: eventId, OR: [{ userId: user.id }, { userId: null }] },
     select: { id: true, status: true, paymentStatus: true },

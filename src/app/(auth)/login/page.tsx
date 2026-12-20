@@ -2,6 +2,7 @@ import Image from "next/image";
 import { redirect } from "next/navigation";
 import { CheckCircle2, ClipboardCheck, ShieldCheck, Trophy } from "lucide-react";
 import { LoginForm } from "@/components/auth/login-form";
+import { isDemoUserEmail } from "@/core/auth/demo";
 import { getCurrentUser } from "@/core/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export default async function LoginPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   const user = await getCurrentUser();
-  if (user) {
+  if (user && !isDemoUserEmail(user.email)) {
     redirect("/dashboard");
   }
 

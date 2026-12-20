@@ -287,32 +287,48 @@ export function JudgeBracketPanel({
                       Simpan Skor (LIVE)
                     </Button>
 
-                    <div className="grid grid-cols-2 gap-2">
-                      {teamA ? (
+                    {(() => {
+                      const autoWinner =
+                        cur.a > cur.b
+                          ? teamA
+                          : cur.b > cur.a
+                            ? teamB
+                            : null;
+
+                      if (!autoWinner) {
+                        return (
+                          <div className="space-y-1.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              className="h-10 w-full gap-1.5"
+                              disabled
+                            >
+                              <Trophy className="size-3.5" />
+                              Menunggu Skor Berbeda (Seri)
+                            </Button>
+                            <p className="text-center text-[11px] text-amber-700">
+                              Skor masih seri ({cur.a}–{cur.b}) — ubah skor agar
+                              sistem menentukan pemenang secara otomatis.
+                            </p>
+                          </div>
+                        );
+                      }
+
+                      return (
                         <Button
                           type="button"
                           size="sm"
-                          className="h-10 gap-1 bg-[#2B468B] text-xs text-white hover:bg-[#233A73]"
-                          onClick={() => handleFinish(match, teamA.id)}
+                          className="h-10 w-full gap-1.5 bg-[#2B468B] text-xs font-semibold text-white hover:bg-[#233A73]"
+                          onClick={() => handleFinish(match, autoWinner.id)}
                           disabled={isPending}
                         >
                           <Trophy className="size-3.5" />
-                          Menang: {teamA.code}
+                          Selesaikan &amp; Menangkan {autoWinner.name} ({cur.a}–
+                          {cur.b})
                         </Button>
-                      ) : null}
-                      {teamB ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          className="h-10 gap-1 bg-[#2B468B] text-xs text-white hover:bg-[#233A73]"
-                          onClick={() => handleFinish(match, teamB.id)}
-                          disabled={isPending}
-                        >
-                          <Trophy className="size-3.5" />
-                          Menang: {teamB.code}
-                        </Button>
-                      ) : null}
-                    </div>
+                      );
+                    })()}
                   </CardContent>
                 </Card>
               );

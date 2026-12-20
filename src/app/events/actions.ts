@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { DEMO_READ_ONLY_ERROR, isDemoUserEmail } from "@/core/auth/demo";
 import { getCurrentUser } from "@/core/auth/session";
 import { calculateCartTotal } from "@/core/cart";
 import {
@@ -61,6 +62,9 @@ export async function createEventAction(input: {
       ok: false,
       error: "Sesi login tidak ditemukan. Silakan masuk terlebih dahulu.",
     };
+  }
+  if (isDemoUserEmail(user.email)) {
+    return { ok: false, error: DEMO_READ_ONLY_ERROR };
   }
 
   const validated = validateCreateEventInput(input);
@@ -154,6 +158,9 @@ export async function activateEventAction(
   const user = await getCurrentUser();
   if (!user) {
     return { ok: false, error: "Silakan masuk terlebih dahulu." };
+  }
+  if (isDemoUserEmail(user.email)) {
+    return { ok: false, error: DEMO_READ_ONLY_ERROR };
   }
 
   const cleanId = eventId.trim();

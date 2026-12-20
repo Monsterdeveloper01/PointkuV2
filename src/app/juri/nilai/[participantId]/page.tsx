@@ -6,6 +6,7 @@ import {
   canJudgeAccessSection,
 } from "@/core/judge-auth";
 import { verifyActiveJudgeSession } from "@/core/judge-auth/session";
+import { isDemoEventId } from "@/core/auth/demo";
 import { compareParticipantCode } from "@/core/participants";
 import { prisma } from "@/lib/prisma";
 import { parseEventRubricConfig } from "@/modules/rubric/validation";
@@ -178,6 +179,7 @@ export default async function JudgeScoreParticipantPage({
       <JudgeHeader
         eventTitle={verified.event.title}
         judgeName={verified.judge.name}
+        isDemoMode={isDemoEventId(verified.event.id)}
       />
       <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <JudgeScoreForm

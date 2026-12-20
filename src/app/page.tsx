@@ -143,7 +143,7 @@ const FALLBACK_MODULES: CatalogModule[] = [
 const FEATURES = [
   {
     icon: Layers,
-    title: "Modular ala Odoo",
+    title: "Modular & Fleksibel",
     description:
       "Aktifkan hanya fitur yang dibutuhkan event Anda. Tidak ada biaya paket bulanan yang mubazir.",
   },
@@ -233,6 +233,16 @@ export default async function HomePage() {
                 <Link href="/register">
                   Buat Event · Mulai Rp35.000
                   <ArrowRight className="size-4" />
+                </Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="gap-2 border-[#2B468B]/30 bg-white text-[#2B468B] hover:bg-[#EEF2FA]"
+              >
+                <Link href="/demo">
+                  Coba Demo
                 </Link>
               </Button>
               <Button

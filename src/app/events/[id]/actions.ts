@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { isDemoEventId, isDemoUserEmail } from "@/core/auth/demo";
 import { getCurrentUser } from "@/core/auth/session";
 import {
   validateCategoryInput,
@@ -18,7 +19,7 @@ import type { ActionResult } from "../actions";
 
 async function assertEventOwner(eventId: string): Promise<boolean> {
   const user = await getCurrentUser();
-  if (!user) return false;
+  if (!user || isDemoUserEmail(user.email) || isDemoEventId(eventId)) return false;
   const event = await prisma.event.findFirst({
     where: {
       id: eventId,

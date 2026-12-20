@@ -55,6 +55,12 @@ export async function SiteHeader() {
               Live Leaderboard
             </Link>
             <Link
+              href="/demo"
+              className="transition-colors hover:text-[#2B468B]"
+            >
+              Demo
+            </Link>
+            <Link
               href="/panduan"
               className="transition-colors hover:text-[#2B468B]"
             >

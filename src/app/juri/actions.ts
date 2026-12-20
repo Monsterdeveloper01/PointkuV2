@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/events/actions";
+import { DEMO_READ_ONLY_ERROR, isDemoEventId } from "@/core/auth/demo";
 import {
   canJudgeAccessCategory,
   canJudgeAccessSection,
@@ -129,6 +130,9 @@ export async function submitJudgeScoreAction(input: {
       ok: false,
       error: "Sesi juri tidak valid atau event sudah tidak aktif. Masuk ulang.",
     };
+  }
+  if (isDemoEventId(verified.event.id)) {
+    return { ok: false, error: DEMO_READ_ONLY_ERROR };
   }
 
   const participantId = input.participantId.trim();
@@ -313,6 +317,9 @@ export async function updateMatchScoreAction(input: {
       error: "Akun juri Anda tidak memiliki izin sebagai Wasit / Operator Bracket.",
     };
   }
+  if (isDemoEventId(verified.event.id)) {
+    return { ok: false, error: DEMO_READ_ONLY_ERROR };
+  }
 
   const scoreA = parseSharedMatchScore(input.scoreA);
   const scoreB = parseSharedMatchScore(input.scoreB);
@@ -368,6 +375,9 @@ export async function finishMatchAction(input: {
       error: "Akun juri Anda tidak memiliki izin sebagai Wasit / Operator Bracket.",
     };
   }
+  if (isDemoEventId(verified.event.id)) {
+    return { ok: false, error: DEMO_READ_ONLY_ERROR };
+  }
 
   const scoreA = parseSharedMatchScore(input.scoreA);
   const scoreB = parseSharedMatchScore(input.scoreB);
@@ -378,7 +388,12 @@ export async function finishMatchAction(input: {
   try {
     const match = await prisma.match.findFirst({
       where: { id: input.matchId.trim(), eventId: verified.event.id },
-      select: { id: true, categoryId: true },
+      select: {
+        id: true,
+        categoryId: true,
+        participantAId: true,
+        participantBId: true,
+      },
     });
 
     if (!match) {
@@ -391,12 +406,26 @@ export async function finishMatchAction(input: {
       };
     }
 
+    if (scoreA === scoreB) {
+      return {
+        ok: false,
+        error:
+          "Skor masih seri. Tambahkan skor/adu penalti agar sistem dapat menentukan pemenang otomatis.",
+      };
+    }
+
+    const expectedWinnerId =
+      scoreA > scoreB ? match.participantAId : match.participantBId;
+    if (!expectedWinnerId) {
+      return { ok: false, error: "Data peserta pertandingan belum lengkap." };
+    }
+
     return await completeMatchAndAdvance({
       eventId: verified.event.id,
       matchId: match.id,
       scoreA,
       scoreB,
-      winnerId: input.winnerId.trim(),
+      winnerId: expectedWinnerId,
       updatedBy: verified.judge.name,
     });
   } catch (error) {
@@ -431,6 +460,9 @@ export async function submitJudgePenaltyAction(input: {
       ok: false,
       error: "Akun juri Anda tidak memiliki izin mencatat pengurangan nilai (penalti).",
     };
+  }
+  if (isDemoEventId(verified.event.id)) {
+    return { ok: false, error: DEMO_READ_ONLY_ERROR };
   }
 
   const cleanCategoryId = input.categoryId.trim();
@@ -565,6 +597,9 @@ export async function submitJudgeTimerLogAction(input: {
       ok: false,
       error: "Akun juri Anda tidak memiliki izin mengelola Timer Lapangan.",
     };
+  }
+  if (isDemoEventId(verified.event.id)) {
+    return { ok: false, error: DEMO_READ_ONLY_ERROR };
   }
 
   const cleanCategoryId = input.categoryId.trim();

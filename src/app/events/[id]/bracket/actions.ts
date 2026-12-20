@@ -2,6 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/events/actions";
+import {
+  DEMO_READ_ONLY_ERROR,
+  isDemoEventId,
+  isDemoUserEmail,
+} from "@/core/auth/demo";
 import { getCurrentUser } from "@/core/auth/session";
 import {
   PAYMENT_LOCKED_ERROR,
@@ -24,6 +29,9 @@ async function assertOwnedBracketEvent(eventId: string) {
   const user = await getCurrentUser();
   if (!user) {
     return { ok: false as const, error: "Silakan masuk terlebih dahulu." };
+  }
+  if (isDemoUserEmail(user.email) || isDemoEventId(eventId)) {
+    return { ok: false as const, error: DEMO_READ_ONLY_ERROR };
   }
 
   const event = await prisma.event.findFirst({

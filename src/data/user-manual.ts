@@ -18,7 +18,7 @@ export const USER_MANUAL_SECTIONS: ManualSection[] = [
     title: "1. Pendaftaran & Membuat Event",
     badge: "Panitia",
     summary:
-      "Mulai menggunakan PointKu dalam hitungan menit: pilih modul ala Odoo, buat akun panitia, lalu aktifkan event Anda.",
+      "Mulai menggunakan PointKu dalam hitungan menit: pilih modul sesuai kebutuhan, buat akun panitia, lalu aktifkan event Anda.",
     steps: [
       {
         heading: "Daftar Akun & Pilih Modul (/register)",

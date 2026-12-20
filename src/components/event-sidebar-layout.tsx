@@ -32,6 +32,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { logoutAction } from "@/app/(auth)/actions";
+import { DemoLiveTour } from "@/components/demo-live-tour";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getEventStatusLabel, type EventStatus } from "@/core/events";
@@ -52,6 +53,7 @@ export interface EventSidebarProps {
   hasLeaderboard: boolean;
   hasBracket: boolean;
   hasCertificate?: boolean;
+  isDemoMode?: boolean;
 }
 
 interface SidebarNavItem {
@@ -554,10 +556,27 @@ export function EventSidebarShell({
           </Link>
         </header>
 
+        {sidebar.isDemoMode ? (
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-950 sm:px-6">
+            <span>
+              <strong>Mode Live Demo (Hanya Lihat)</strong> — Anda menjelajahi
+              dashboard asli dengan data contoh. Perubahan tidak akan disimpan.
+            </span>
+            <a
+              href="/demo/exit?to=/register"
+              className="shrink-0 rounded-md bg-[#2B468B] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#233A73]"
+            >
+              Buat Event Asli →
+            </a>
+          </div>
+        ) : null}
+
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
           {children}
         </main>
       </div>
+
+      {sidebar.isDemoMode ? <DemoLiveTour eventId={sidebar.eventId} /> : null}
     </div>
   );
 }

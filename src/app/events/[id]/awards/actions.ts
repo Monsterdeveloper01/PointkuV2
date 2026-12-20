@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/events/actions";
+import { isDemoEventId, isDemoUserEmail } from "@/core/auth/demo";
 import { getCurrentUser } from "@/core/auth/session";
 import { isEventPaymentUnlocked } from "@/core/payments/guard";
 import { Prisma } from "@/generated/prisma/client";
@@ -14,7 +15,7 @@ import { parseEventRubricConfig } from "@/modules/rubric/validation";
 
 async function assertEventOwner(eventId: string): Promise<boolean> {
   const user = await getCurrentUser();
-  if (!user) return false;
+  if (!user || isDemoUserEmail(user.email) || isDemoEventId(eventId)) return false;
   const event = await prisma.event.findFirst({
     where: {
       id: eventId,

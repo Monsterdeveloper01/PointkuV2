@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { EventSidebarShell } from "@/components/event-sidebar-layout";
+import { isDemoEventId, isDemoUserEmail } from "@/core/auth/demo";
 import { requireUser } from "@/core/auth/session";
 import { isEventPaymentUnlocked } from "@/core/payments/guard";
 import { prisma } from "@/lib/prisma";
@@ -48,6 +49,7 @@ export default async function EventPanelLayout({
   }
 
   const moduleSlugs = new Set(event.modules.map((m) => m.module.slug));
+  const isDemoMode = isDemoUserEmail(user.email) || isDemoEventId(event.id);
 
   return (
     <EventSidebarShell
@@ -62,6 +64,7 @@ export default async function EventPanelLayout({
         hasLeaderboard: moduleSlugs.has("leaderboard"),
         hasBracket: moduleSlugs.has("bracket"),
         hasCertificate: moduleSlugs.has("certificate"),
+        isDemoMode,
       }}
     >
       {children}

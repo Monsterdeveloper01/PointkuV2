@@ -3,6 +3,11 @@
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/events/actions";
+import {
+  DEMO_READ_ONLY_ERROR,
+  isDemoEventId,
+  isDemoUserEmail,
+} from "@/core/auth/demo";
 import { getCurrentUser } from "@/core/auth/session";
 import { isEventResetEnabled } from "@/core/events/feature-flags";
 import {
@@ -29,6 +34,9 @@ export async function resetEventDataAction(input: {
   const user = await getCurrentUser();
   if (!user) {
     return { ok: false, error: "Sesi login telah berakhir. Silakan login ulang." };
+  }
+  if (isDemoUserEmail(user.email) || isDemoEventId(input.eventId)) {
+    return { ok: false, error: DEMO_READ_ONLY_ERROR };
   }
 
   if (!isEventResetEnabled()) {

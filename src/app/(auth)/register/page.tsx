@@ -4,6 +4,7 @@ import {
   normalizeModuleFeatures,
   type CatalogModule,
 } from "@/components/modules/module-icon";
+import { isDemoUserEmail } from "@/core/auth/demo";
 import { getCurrentUser } from "@/core/auth/session";
 import { prisma } from "@/lib/prisma";
 
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function RegisterPage() {
   const user = await getCurrentUser();
-  if (user) {
+  if (user && !isDemoUserEmail(user.email)) {
     redirect("/dashboard");
   }
 

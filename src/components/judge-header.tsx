@@ -6,15 +6,18 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { LogOut, UserCheck } from "lucide-react";
 import { leaveJudgePortalAction } from "@/app/juri/actions";
+import { DemoJudgeTour } from "@/components/demo-judge-tour";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 export function JudgeHeader({
   eventTitle,
   judgeName,
+  isDemoMode = false,
 }: {
   eventTitle: string;
   judgeName: string;
+  isDemoMode?: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -80,6 +83,35 @@ export function JudgeHeader({
           </Button>
         </div>
       </div>
+
+      {isDemoMode ? (
+        <>
+          <DemoJudgeTour />
+          <div className="border-t border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-950 sm:px-6">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong>Mode Demo Portal Juri (Hanya Lihat)</strong> — Coba pilih
+              No. Urut peserta, isi skor, Timer Lapangan, atau Skor Bracket.
+              Perubahan tidak disimpan ke database.
+            </span>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/demo/demolive"
+                className="rounded-md border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2B2F36] hover:bg-amber-100"
+              >
+                ← Dashboard Demo
+              </Link>
+              <a
+                href="/demo/exit?to=/register"
+                className="rounded-md bg-[#2B468B] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#233A73]"
+              >
+                Buat Event Asli →
+              </a>
+            </div>
+          </div>
+        </div>
+        </>
+      ) : null}
     </header>
   );
 }

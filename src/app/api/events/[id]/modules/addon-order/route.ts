@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import {
+  DEMO_READ_ONLY_ERROR,
+  isDemoEventId,
+  isDemoUserEmail,
+} from "@/core/auth/demo";
 import { getCurrentUser } from "@/core/auth/session";
 import { calculateCartTotal } from "@/core/cart";
 import {
@@ -43,6 +48,12 @@ export async function POST(
   recordRateLimitHit(limitKey, FIFTEEN_MINUTES_MS);
 
   const { id } = await context.params;
+  if (isDemoUserEmail(user.email) || isDemoEventId(id)) {
+    return NextResponse.json(
+      { error: DEMO_READ_ONLY_ERROR },
+      { status: 403 }
+    );
+  }
   const event = await prisma.event.findFirst({
     where: {
       id,
