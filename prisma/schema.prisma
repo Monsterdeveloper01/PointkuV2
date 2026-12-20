@@ -69,6 +69,7 @@ model Event {
   penaltyLogs          PenaltyLog[]
   awardRules           AwardRule[]
   certificateTemplates CertificateTemplate[]
+  addonOrders          ModuleAddonOrder[]
 
   @@index([userId])
 }
@@ -258,4 +259,24 @@ model EventResetLog {
 
   @@index([eventId])
   @@index([createdAt])
+}
+
+model ModuleAddonOrder {
+  id            String    @id @default(cuid())
+  eventId       String
+  userId        String
+  moduleIds     String[]
+  moduleNames   String[]
+  totalPrice    Int
+  paymentStatus String    @default("PENDING")
+  proofPath     String?
+  senderName    String?
+  uploadedAt    DateTime  @default(now())
+  reviewedAt    DateTime?
+  rejectReason  String?
+  createdAt     DateTime  @default(now())
+  event         Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+  @@index([paymentStatus])
 }

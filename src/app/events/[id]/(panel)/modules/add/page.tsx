@@ -5,6 +5,7 @@ import {
   type CatalogModule,
 } from "@/components/modules/module-icon";
 import { requireUser } from "@/core/auth/session";
+import { PAYMENT_BANK_INFO } from "@/core/payments/config";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export default async function AddEventModulesPage({
   const { id } = await params;
   const user = await requireUser(`/events/${id}/modules/add`);
 
-  const [event, dbModules] = await Promise.all([
+  const [event, dbModules, addonOrders] = await Promise.all([
     prisma.event.findFirst({
       where: {
         id,
@@ -32,6 +33,20 @@ export default async function AddEventModulesPage({
     prisma.module.findMany({
       where: { isActive: true },
       orderBy: [{ comingSoon: "asc" }, { price: "asc" }],
+    }),
+    prisma.moduleAddonOrder.findMany({
+      where: { eventId: id },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        moduleIds: true,
+        moduleNames: true,
+        totalPrice: true,
+        paymentStatus: true,
+        senderName: true,
+        rejectReason: true,
+        uploadedAt: true,
+      },
     }),
   ]);
 
@@ -60,8 +75,9 @@ export default async function AddEventModulesPage({
           Tambah Modul (Add-on)
         </h1>
         <p className="text-sm text-muted-foreground">
-          Aktifkan modul tambahan kapan saja tanpa mengganggu data nilai,
-          peserta, atau Kode PIN Juri yang sedang berjalan.
+          Transfer &amp; upload bukti pembayaran untuk mengaktifkan modul
+          tambahan. Data nilai, peserta, dan Kode PIN Juri yang sedang berjalan
+          tetap aman.
         </p>
       </div>
 
@@ -70,6 +86,17 @@ export default async function AddEventModulesPage({
         eventTitle={event.title}
         modules={modules}
         activeModuleIds={event.modules.map((m) => m.moduleId)}
+        bankInfo={PAYMENT_BANK_INFO}
+        addonOrders={addonOrders.map((o) => ({
+          id: o.id,
+          moduleIds: o.moduleIds,
+          moduleNames: o.moduleNames,
+          totalPrice: o.totalPrice,
+          paymentStatus: o.paymentStatus,
+          senderName: o.senderName,
+          rejectReason: o.rejectReason,
+          uploadedAt: o.uploadedAt.toISOString(),
+        }))}
       />
     </div>
   );

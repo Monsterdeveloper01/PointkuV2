@@ -293,14 +293,14 @@ export const USER_MANUAL_SECTIONS: ManualSection[] = [
           "Dari sidebar atau halaman Ringkasan event, klik 'Tambah Modul' (/events/[id]/modules/add).",
       },
       {
-        heading: "Pilih & Checkout Add-on",
+        heading: "Pilih Modul & Upload Bukti Transfer",
         detail:
-          "Pilih modul tambahan yang belum aktif (biaya yang dihitung hanya untuk modul baru saja). Klik 'Bayar & Aktifkan Modul (Simulasi)' untuk mengaktifkan seketika.",
+          "Pilih modul tambahan yang belum aktif (biaya yang dihitung hanya untuk modul baru saja). Transfer sesuai nominal ke rekening resmi yang tertera, isi nama pengirim, lalu upload bukti transfer untuk menunggu verifikasi admin pusat.",
       },
       {
-        heading: "Langsung Siap Dipakai",
+        heading: "Aktif Otomatis Setelah Disetujui",
         detail:
-          "Menu modul baru langsung muncul di sidebar panitia, dan juri cukup me-refresh halaman /juri dengan PIN yang sama. Status event, peserta, dan seluruh nilai tetap aman.",
+          "Selama menunggu verifikasi, event, modul yang sudah aktif, peserta, nilai, dan PIN juri tetap berjalan normal. Setelah admin pusat menyetujui pembayaran, menu modul baru otomatis muncul di sidebar panitia.",
       },
     ],
   },

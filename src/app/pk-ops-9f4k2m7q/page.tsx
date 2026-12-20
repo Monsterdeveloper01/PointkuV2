@@ -1,4 +1,5 @@
 import { History } from "lucide-react";
+import { AdminAddonOrdersPanel } from "@/components/admin-addon-orders-panel";
 import { AdminLoginForm } from "@/components/admin-login-form";
 import { AdminPaymentsPanel } from "@/components/admin-payments-panel";
 import { Badge } from "@/components/ui/badge";
@@ -56,12 +57,24 @@ export default async function HiddenAdminPage() {
     return <AdminLoginForm configured={configured} />;
   }
 
-  const [events, resetLogs] = await Promise.all([
+  const [events, addonOrders, resetLogs] = await Promise.all([
     prisma.event.findMany({
       orderBy: [{ paymentUploadedAt: "desc" }, { createdAt: "desc" }],
       include: {
         user: { select: { name: true, email: true } },
         modules: { include: { module: { select: { name: true } } } },
+      },
+    }),
+    prisma.moduleAddonOrder.findMany({
+      orderBy: [{ uploadedAt: "desc" }],
+      include: {
+        event: {
+          select: {
+            id: true,
+            title: true,
+            user: { select: { name: true, email: true } },
+          },
+        },
       },
     }),
     prisma.eventResetLog.findMany({
@@ -91,7 +104,24 @@ export default async function HiddenAdminPage() {
         }))}
       />
 
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+      <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6">
+        <AdminAddonOrdersPanel
+          orders={addonOrders.map((o) => ({
+            id: o.id,
+            eventId: o.eventId,
+            eventTitle: o.event.title,
+            ownerName: o.event.user?.name ?? "User",
+            ownerEmail: o.event.user?.email ?? "—",
+            moduleNames: o.moduleNames,
+            totalPrice: o.totalPrice,
+            paymentStatus: o.paymentStatus,
+            senderName: o.senderName,
+            hasProof: Boolean(o.proofPath),
+            uploadedAt: o.uploadedAt.toISOString(),
+            rejectReason: o.rejectReason,
+          }))}
+        />
+
         <Card className="bg-white">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
