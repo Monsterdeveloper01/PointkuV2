@@ -381,7 +381,13 @@ export function CertificateEditor({
         const nextFont = Math.round(
           Math.min(300, Math.max(8, resize.origFontSize + diagonalDelta * 0.65))
         );
-        updateElement(resize.id, { fontSize: nextFont });
+        const scale = resize.origFontSize > 0 ? nextFont / resize.origFontSize : 1;
+        const nextWidth =
+          Math.round(Math.min(95, Math.max(8, resize.origWidthPct * scale)) * 10) / 10;
+        updateElement(resize.id, {
+          fontSize: nextFont,
+          maxWidthPct: nextWidth,
+        });
       }
       return;
     }
@@ -528,88 +534,9 @@ export function CertificateEditor({
         </p>
       ) : null}
 
-      {/* 3-Column Photoshop-like Workspace */}
-      <div className="grid gap-4 xl:grid-cols-[240px_1fr_270px]">
-        {/* Left Panel: Upload & Variables */}
-        <Card className="bg-white">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm">Elemen &amp; Variabel</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="cert-bg-file" className="text-xs font-semibold">
-                Background Template
-              </Label>
-              <label
-                htmlFor="cert-bg-file"
-                className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#2B468B]/40 bg-[#EEF2FA]/50 px-3 py-2.5 text-xs font-semibold text-[#2B468B] hover:bg-[#EEF2FA]"
-              >
-                <Upload className="size-3.5" />
-                {uploadingBg ? "Mengupload..." : backgroundUrl ? "Ganti Gambar" : "Upload Template"}
-              </label>
-              <input
-                id="cert-bg-file"
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="sr-only"
-                onChange={handleUploadBackground}
-                disabled={uploadingBg}
-              />
-              <p className="text-[10px] text-muted-foreground">
-                PNG/JPG/WEBP maks. 8 MB · Rasio asli otomatis ({canvasWidth}×{canvasHeight})
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Variabel Otomatis
-              </p>
-              <div className="flex flex-col gap-1.5">
-                {CERTIFICATE_VARIABLES.map((v) => (
-                  <Button
-                    key={v.token}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 justify-start gap-1.5 text-xs font-normal"
-                    onClick={() => addVariable(v.token, v.label)}
-                    disabled={!backgroundUrl}
-                  >
-                    <Plus className="size-3 shrink-0 text-[#2B468B]" />
-                    <span className="truncate">{v.label}</span>
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5 border-t pt-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8 w-full justify-start gap-1.5 text-xs"
-                onClick={addQrCode}
-                disabled={!backgroundUrl}
-              >
-                <QrCode className="size-3.5 text-[#2B468B]" />
-                QR Code Verifikasi
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8 w-full justify-start gap-1.5 text-xs"
-                onClick={addFreeText}
-                disabled={!backgroundUrl}
-              >
-                <Type className="size-3.5 text-[#2B468B]" />
-                + Teks Bebas / Kustom
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Center Panel: Interactive WYSIWYG Canvas */}
+      {/* Canva-style spacious layout: Full-width Canvas on top + Elements & Inspector below */}
+      <div className="space-y-4">
+        {/* Center Panel: Interactive WYSIWYG Canvas (Full Width) */}
         <Card className="bg-[#E5E7EB]/60">
           <CardHeader className="flex flex-col gap-2 border-b bg-white py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
@@ -619,7 +546,7 @@ export function CertificateEditor({
               <select
                 value={previewKey}
                 onChange={(e) => setPreviewKey(e.target.value)}
-                className="h-8 max-w-[240px] rounded-md border border-input bg-background px-2 text-xs shadow-xs outline-none"
+                className="h-8 max-w-[280px] rounded-md border border-input bg-background px-2 text-xs shadow-xs outline-none"
               >
                 <option value="SAMPLE">Contoh Dummy (Default)</option>
                 {recipients.slice(0, 60).map((r) => (
@@ -630,19 +557,19 @@ export function CertificateEditor({
               </select>
             </div>
             <Badge variant="outline" className="self-start text-[10px] tabular-nums sm:self-auto">
-              {elements.length} layer · {canvasWidth}×{canvasHeight}px
+              {elements.length} layer · {canvasWidth}×{canvasHeight}px · Tarik pojok atau scroll untuk resize
             </Badge>
           </CardHeader>
 
-          <CardContent className="p-4 sm:p-6">
+          <CardContent className="p-3 sm:p-6">
             {!backgroundUrl ? (
-              <div className="flex aspect-[1.414/1] flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#2B468B]/30 bg-white text-center text-sm text-muted-foreground">
+              <div className="flex aspect-[1.414/1] max-h-[640px] w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#2B468B]/30 bg-white text-center text-sm text-muted-foreground">
                 <Upload className="mb-2 size-8 text-[#2B468B]/60" />
                 <p className="font-semibold text-[#2B2F36]">
                   Upload gambar desain sertifikat Anda terlebih dahulu
                 </p>
                 <p className="mt-1 text-xs">
-                  Gunakan panel kiri → <strong>Upload Template</strong> (PNG/JPG/WEBP).
+                  Gunakan panel <strong>Elemen &amp; Variabel</strong> di bawah → <strong>Upload Template</strong> (PNG/JPG/WEBP).
                 </p>
               </div>
             ) : (
@@ -827,10 +754,91 @@ export function CertificateEditor({
           </CardContent>
         </Card>
 
-        {/* Right Panel: Inspector Properti */}
-        <Card className="bg-white">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm">Inspector Properti</CardTitle>
+        {/* Bottom Dock: Elements & Inspector side-by-side */}
+        <div className="grid gap-4 lg:grid-cols-2">
+          {/* Elemen & Variabel */}
+          <Card className="bg-white">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm">Elemen &amp; Variabel</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="cert-bg-file" className="text-xs font-semibold">
+                  Background Template
+                </Label>
+                <label
+                  htmlFor="cert-bg-file"
+                  className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#2B468B]/40 bg-[#EEF2FA]/50 px-3 py-2.5 text-xs font-semibold text-[#2B468B] hover:bg-[#EEF2FA]"
+                >
+                  <Upload className="size-3.5" />
+                  {uploadingBg ? "Mengupload..." : backgroundUrl ? "Ganti Gambar" : "Upload Template"}
+                </label>
+                <input
+                  id="cert-bg-file"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="sr-only"
+                  onChange={handleUploadBackground}
+                  disabled={uploadingBg}
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  PNG/JPG/WEBP maks. 8 MB · Rasio asli otomatis ({canvasWidth}×{canvasHeight})
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Variabel Otomatis
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {CERTIFICATE_VARIABLES.map((v) => (
+                    <Button
+                      key={v.token}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 justify-start gap-1.5 text-xs font-normal"
+                      onClick={() => addVariable(v.token, v.label)}
+                      disabled={!backgroundUrl}
+                    >
+                      <Plus className="size-3 shrink-0 text-[#2B468B]" />
+                      <span className="truncate">{v.label}</span>
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5 border-t pt-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 justify-start gap-1.5 text-xs"
+                  onClick={addQrCode}
+                  disabled={!backgroundUrl}
+                >
+                  <QrCode className="size-3.5 text-[#2B468B]" />
+                  QR Code Verifikasi
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 justify-start gap-1.5 text-xs"
+                  onClick={addFreeText}
+                  disabled={!backgroundUrl}
+                >
+                  <Type className="size-3.5 text-[#2B468B]" />
+                  + Teks Bebas / Kustom
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Inspector Properti */}
+          <Card className="bg-white">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm">Inspector Properti</CardTitle>
           </CardHeader>
           <CardContent>
             {!selected ? (
@@ -1181,6 +1189,7 @@ export function CertificateEditor({
             )}
           </CardContent>
         </Card>
+        </div>
       </div>
     </div>
   );
