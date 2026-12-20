@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
-import { DEMO_EVENT_ID } from "@/core/auth/demo";
+import { DEMO_EVENT_ID, getPublicOrigin } from "@/core/auth/demo";
 import { createJudgeSession } from "@/core/judge-auth/session";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const origin = getPublicOrigin(request);
+
   const demoEvent = await prisma.event.findUnique({
     where: { id: DEMO_EVENT_ID },
     select: {
@@ -21,12 +23,9 @@ export async function GET(request: Request) {
 
   const demoJudge = demoEvent?.judges[0];
   if (!demoEvent || !demoJudge) {
-    return NextResponse.redirect(
-      new URL("/demo?status=not-seeded", request.url)
-    );
+    return NextResponse.redirect(`${origin}/demo?status=not-seeded`);
   }
 
-  // Sign in strictly as the read-only demo judge (all mutations blocked server-side)
   await createJudgeSession({
     eventId: demoEvent.id,
     judgeId: demoJudge.id,
@@ -34,5 +33,5 @@ export async function GET(request: Request) {
     pin: demoEvent.judgePin,
   });
 
-  return NextResponse.redirect(new URL("/juri", request.url));
+  return NextResponse.redirect(`${origin}/juri`);
 }

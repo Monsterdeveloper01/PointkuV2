@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
-import { DEMO_EVENT_ID, DEMO_USER_EMAIL } from "@/core/auth/demo";
+import {
+  DEMO_EVENT_ID,
+  DEMO_USER_EMAIL,
+  getPublicOrigin,
+} from "@/core/auth/demo";
 import { createAuthSession } from "@/core/auth/session";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const origin = getPublicOrigin(request);
+
   const demoUser = await prisma.user.findUnique({
     where: { email: DEMO_USER_EMAIL },
     select: { id: true },
@@ -19,12 +25,9 @@ export async function GET(request: Request) {
     : null;
 
   if (!demoUser || !demoEvent) {
-    return NextResponse.redirect(
-      new URL("/demo?status=not-seeded", request.url)
-    );
+    return NextResponse.redirect(`${origin}/demo?status=not-seeded`);
   }
 
-  // Sign in strictly as the read-only demo account (all mutations blocked server-side)
   await createAuthSession(demoUser.id);
-  return NextResponse.redirect(new URL(`/events/${DEMO_EVENT_ID}`, request.url));
+  return NextResponse.redirect(`${origin}/events/${DEMO_EVENT_ID}`);
 }
