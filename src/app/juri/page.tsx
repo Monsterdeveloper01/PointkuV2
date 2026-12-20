@@ -18,6 +18,7 @@ import {
 import { JudgePenaltyPanel } from "@/components/judge-penalty-panel";
 import { JudgeRubricPenaltyTabs } from "@/components/judge-rubric-penalty-tabs";
 import { JudgeTimerPanel } from "@/components/judge-timer-panel";
+import { TicketGateScanner } from "@/components/ticket-gate-scanner";
 import { normalizeTimerConfig } from "@/modules/rubric/timer";
 import {
   canJudgeAccessCategory,
@@ -125,7 +126,7 @@ export default async function JudgePortalPage() {
     prisma.eventModule.findMany({
       where: {
         eventId: verified.event.id,
-        module: { slug: { in: ["rubric", "bracket"] } },
+        module: { slug: { in: ["rubric", "bracket", "ticketing-qr"] } },
       },
       include: { module: { select: { slug: true } } },
     }),
@@ -148,6 +149,9 @@ export default async function JudgePortalPage() {
   );
   const bracketEventModule = eventModules.find(
     (m) => m.module.slug === "bracket"
+  );
+  const ticketingEventModule = eventModules.find(
+    (m) => m.module.slug === "ticketing-qr"
   );
 
   const allowedCategories = allCategories.filter((cat) =>
@@ -213,6 +217,8 @@ export default async function JudgePortalPage() {
     Boolean(bracketEventModule) && Boolean(verified.judge.canManageBracket);
   const canUseTimer =
     Boolean(rubricEventModule) && Boolean(verified.judge.canManageTimer);
+  const canScanTickets =
+    Boolean(ticketingEventModule) && Boolean(verified.judge.canScanTickets);
 
   const [penaltyRules, judgePenaltyLogs, rawMatches, timerConfigs, timerLogs] =
     allowedCategoryIds.length > 0
@@ -387,8 +393,13 @@ export default async function JudgePortalPage() {
     />
   ) : null;
 
+  const gatePanel = canScanTickets ? (
+    <TicketGateScanner mode="judge" />
+  ) : null;
+
   const showSeparatePenaltyTab = canUsePenalty && !hasAnyAssignedRubric;
-  const showTabs = showSeparatePenaltyTab || canUseBracket || canUseTimer;
+  const showTabs =
+    showSeparatePenaltyTab || canUseBracket || canUseTimer || canScanTickets;
 
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
@@ -404,6 +415,7 @@ export default async function JudgePortalPage() {
             timerPanel={timerPanel ?? undefined}
             penaltyPanel={showSeparatePenaltyTab ? (penaltyPanel ?? undefined) : undefined}
             bracketPanel={bracketPanel ?? undefined}
+            gatePanel={gatePanel ?? undefined}
           />
         ) : (
           rubricPanel

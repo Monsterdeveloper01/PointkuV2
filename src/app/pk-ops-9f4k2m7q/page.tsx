@@ -83,9 +83,14 @@ export default async function HiddenAdminPage() {
     }),
   ]);
 
+  const pendingAddonCount = addonOrders.filter(
+    (o) => o.paymentStatus === "PENDING"
+  ).length;
+
   return (
-    <div className="space-y-8 pb-12">
+    <div className="min-h-screen space-y-6 bg-[#F8FAFC] pb-12">
       <AdminPaymentsPanel
+        pendingAddonCount={pendingAddonCount}
         events={events.map((ev) => ({
           id: ev.id,
           title: ev.title,
@@ -104,7 +109,7 @@ export default async function HiddenAdminPage() {
         }))}
       />
 
-      <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6">
+      <div id="addon-orders" className="mx-auto max-w-6xl scroll-mt-20 space-y-6 px-4 sm:px-6">
         <AdminAddonOrdersPanel
           orders={addonOrders.map((o) => ({
             id: o.id,

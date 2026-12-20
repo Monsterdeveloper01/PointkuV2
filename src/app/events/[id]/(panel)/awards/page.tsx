@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AwardManager } from "@/components/award-manager";
+import { FavoriteAwardsManager } from "@/components/favorite-awards-manager";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -19,6 +20,7 @@ import {
   parseCriteriaIds,
 } from "@/modules/leaderboard/awards";
 import { getCategoryRubricConfig } from "@/modules/rubric/validation";
+import { TICKET_MODULE_SLUG } from "@/modules/ticketing";
 
 export const dynamic = "force-dynamic";
 
@@ -40,9 +42,8 @@ export default async function EventAwardsPage({
     },
     include: {
       modules: {
-        where: { module: { slug: "rubric" } },
-        take: 1,
-        select: { config: true },
+        where: { module: { slug: { in: ["rubric", TICKET_MODULE_SLUG] } } },
+        select: { config: true, module: { select: { slug: true } } },
       },
       categories: {
         orderBy: { createdAt: "asc" },
@@ -56,6 +57,89 @@ export default async function EventAwardsPage({
   if (!event) {
     notFound();
   }
+
+  const rubricEventModule = event.modules.find(
+    (m) => m.module.slug === "rubric"
+  );
+  const showSupporterLeaderboard =
+    event.enableSupporterSchoolVote &&
+    event.modules.some((m) => m.module.slug === TICKET_MODULE_SLUG);
+
+  const [allParticipants, favoriteCategories, supporterOrders] = await Promise.all([
+    prisma.participant.findMany({
+      where: { eventId: event.id },
+      orderBy: [{ code: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        categoryId: true,
+        category: { select: { name: true } },
+      },
+    }),
+    prisma.favoriteCategory.findMany({
+      where: { eventId: event.id },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      include: {
+        entries: {
+          select: { participantId: true, count: true, postUrl: true },
+        },
+      },
+    }),
+    showSupporterLeaderboard
+      ? prisma.ticketOrder.findMany({
+          where: {
+            eventId: event.id,
+            status: "APPROVED",
+            supportedParticipantId: { not: null },
+          },
+          select: {
+            supportedParticipant: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                category: { select: { name: true } },
+              },
+            },
+            items: {
+              where: { status: { in: ["ACTIVE", "USED"] } },
+              select: { id: true },
+            },
+          },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const supporterMap = new Map<
+    string,
+    {
+      participantId: string;
+      code: string;
+      name: string;
+      categoryName: string;
+      ticketCount: number;
+    }
+  >();
+  for (const order of supporterOrders) {
+    const p = order.supportedParticipant;
+    if (!p || order.items.length === 0) continue;
+    const existing = supporterMap.get(p.id);
+    if (existing) {
+      existing.ticketCount += order.items.length;
+    } else {
+      supporterMap.set(p.id, {
+        participantId: p.id,
+        code: p.code,
+        name: p.name,
+        categoryName: p.category.name,
+        ticketCount: order.items.length,
+      });
+    }
+  }
+  const supporterLeaderboard = [...supporterMap.values()].sort(
+    (a, b) => b.ticketCount - a.ticketCount || a.code.localeCompare(b.code)
+  );
 
   const activeCategory =
     event.categories.find((c) => c.id === requestedCategoryId) ??
@@ -119,7 +203,7 @@ export default async function EventAwardsPage({
   const bracketPlacements = deriveBracketPlacements(matches, participants);
 
   const rubricConfig = activeCategory
-    ? getCategoryRubricConfig(event.modules[0]?.config, activeCategory.id)
+    ? getCategoryRubricConfig(rubricEventModule?.config, activeCategory.id)
     : null;
 
   const computedAwards = activeCategory
@@ -261,6 +345,32 @@ export default async function EventAwardsPage({
           />
         </div>
       )}
+
+      <FavoriteAwardsManager
+        eventId={event.id}
+        categories={event.categories.map((c) => ({ id: c.id, name: c.name }))}
+        participants={allParticipants.map((p) => ({
+          id: p.id,
+          code: p.code,
+          name: p.name,
+          categoryId: p.categoryId,
+          categoryName: p.category.name,
+        }))}
+        favoriteCategories={favoriteCategories.map((fc) => ({
+          id: fc.id,
+          name: fc.name,
+          sourceType:
+            fc.sourceType === "TICKET_SUPPORTER"
+              ? "TICKET_SUPPORTER"
+              : "IG_MANUAL",
+          categoryId: fc.categoryId,
+          rankEnd: fc.rankEnd,
+          closedAtIso: fc.closedAt ? fc.closedAt.toISOString() : null,
+          entries: fc.entries,
+        }))}
+        supporterLeaderboard={supporterLeaderboard}
+        ticketingVoteEnabled={showSupporterLeaderboard}
+      />
     </div>
   );
 }

@@ -60,8 +60,10 @@ type FilterTab = "PENDING" | "APPROVED" | "REJECTED" | "UNPAID";
 
 export function AdminPaymentsPanel({
   events,
+  pendingAddonCount = 0,
 }: {
   events: AdminEventPaymentRow[];
+  pendingAddonCount?: number;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -148,7 +150,7 @@ export function AdminPaymentsPanel({
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC]">
+    <div className="bg-[#F8FAFC]">
       <header className="sticky top-0 z-30 border-b bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -166,21 +168,39 @@ export function AdminPaymentsPanel({
               Admin Pembayaran
             </Badge>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={handleLogout}
-            disabled={isPending}
-          >
-            <LogOut className="size-4" />
-            Keluar
-          </Button>
+          <div className="flex items-center gap-2">
+            <a
+              href="#addon-orders"
+              className="hidden items-center gap-1.5 rounded-md border bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-medium text-[#2B2F36] transition-colors hover:bg-[#EEF2FA] hover:text-[#2B468B] sm:inline-flex"
+            >
+              Add-on
+              <Badge
+                variant={pendingAddonCount > 0 ? "default" : "outline"}
+                className={
+                  pendingAddonCount > 0
+                    ? "bg-amber-500 text-[10px] tabular-nums text-white hover:bg-amber-500"
+                    : "text-[10px] tabular-nums"
+                }
+              >
+                {pendingAddonCount}
+              </Badge>
+            </a>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={handleLogout}
+              disabled={isPending}
+            >
+              <LogOut className="size-4" />
+              Keluar
+            </Button>
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 pt-8 pb-2 sm:px-6">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-[#2B2F36]">

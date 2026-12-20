@@ -284,6 +284,7 @@ export async function addJudgeAction(
     canManagePenalty?: boolean;
     canManageBracket?: boolean;
     canManageTimer?: boolean;
+    canScanTickets?: boolean;
   }
 ): Promise<ActionResult<{ judgeId: string }>> {
   const cleanEventId = eventId.trim();
@@ -327,6 +328,7 @@ export async function addJudgeAction(
         canManagePenalty: Boolean(input.canManagePenalty),
         canManageBracket: Boolean(input.canManageBracket),
         canManageTimer: Boolean(input.canManageTimer),
+        canScanTickets: Boolean(input.canScanTickets),
         criteriaAssignments:
           Object.keys(cleanedAssignments).length > 0
             ? (cleanedAssignments as unknown as Prisma.InputJsonValue)
@@ -359,7 +361,8 @@ export async function updateJudgeCategoriesAction(
   criteriaAssignments?: Record<string, string[]>,
   canManagePenalty?: boolean,
   canManageBracket?: boolean,
-  canManageTimer?: boolean
+  canManageTimer?: boolean,
+  canScanTickets?: boolean
 ): Promise<ActionResult> {
   const cleanEventId = eventId.trim();
   const cleanJudgeId = judgeId.trim();
@@ -401,6 +404,7 @@ export async function updateJudgeCategoriesAction(
           ? { canManageBracket }
           : {}),
         ...(typeof canManageTimer === "boolean" ? { canManageTimer } : {}),
+        ...(typeof canScanTickets === "boolean" ? { canScanTickets } : {}),
         criteriaAssignments:
           Object.keys(cleanedAssignments).length > 0
             ? (cleanedAssignments as unknown as Prisma.InputJsonValue)

@@ -33,7 +33,8 @@ const judgeFields = (
 const missingJudgeBracketField =
   Array.isArray(judgeFields) &&
   (!judgeFields.some((f) => f.name === "canManageBracket") ||
-    !judgeFields.some((f) => f.name === "canManageTimer"));
+    !judgeFields.some((f) => f.name === "canManageTimer") ||
+    !judgeFields.some((f) => f.name === "canScanTickets"));
 
 const categoryFields = (
   cached as unknown as {
@@ -53,7 +54,9 @@ const missingEventPaymentField =
   Array.isArray(eventFields) &&
   (!eventFields.some((f) => f.name === "paymentStatus") ||
     !eventFields.some((f) => f.name === "isRecapLinkEnabled") ||
-    !eventFields.some((f) => f.name === "dataPurgeAt"));
+    !eventFields.some((f) => f.name === "dataPurgeAt") ||
+    !eventFields.some((f) => f.name === "isTicketingEnabled") ||
+    !eventFields.some((f) => f.name === "isProtestEnabled"));
 
 const participantFields = (
   cached as unknown as {
@@ -80,7 +83,13 @@ const isStale =
     typeof (cached as unknown as Record<string, unknown>).eventResetLog === "undefined" ||
     typeof (cached as unknown as Record<string, unknown>).moduleAddonOrder === "undefined" ||
     typeof (cached as unknown as Record<string, unknown>).timerConfig === "undefined" ||
-    typeof (cached as unknown as Record<string, unknown>).timerLog === "undefined");
+    typeof (cached as unknown as Record<string, unknown>).timerLog === "undefined" ||
+    typeof (cached as unknown as Record<string, unknown>).ticketTier === "undefined" ||
+    typeof (cached as unknown as Record<string, unknown>).ticketOrder === "undefined" ||
+    typeof (cached as unknown as Record<string, unknown>).ticketItem === "undefined" ||
+    typeof (cached as unknown as Record<string, unknown>).protestTicket === "undefined" ||
+    typeof (cached as unknown as Record<string, unknown>).favoriteCategory === "undefined" ||
+    typeof (cached as unknown as Record<string, unknown>).favoriteEntry === "undefined");
 
 const instance = !cached || isStale ? createPrismaClient() : { client: cached, schema: currentSchema };
 

@@ -62,6 +62,12 @@ model Event {
   isRecapLinkEnabled    Boolean  @default(false)
   showJudgeNamesInRecap Boolean  @default(true)
   showJudgeNotesInRecap Boolean  @default(true)
+  isTicketingEnabled        Boolean   @default(false)
+  ticketPaymentInfo         String?
+  ticketQrisUrl             String?
+  enableSupporterSchoolVote Boolean   @default(false)
+  isProtestEnabled          Boolean   @default(false)
+  protestDeadlineAt         DateTime?
   createdAt             DateTime @default(now())
   user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   modules      EventModule[]
@@ -77,6 +83,11 @@ model Event {
   addonOrders          ModuleAddonOrder[]
   timerConfigs         TimerConfig[]
   timerLogs            TimerLog[]
+  ticketTiers          TicketTier[]
+  ticketOrders         TicketOrder[]
+  ticketItems          TicketItem[]
+  protestTickets       ProtestTicket[]
+  favoriteCategories   FavoriteCategory[]
 
   @@index([userId])
 }
@@ -110,6 +121,7 @@ model Judge {
   canManagePenalty    Boolean  @default(false)
   canManageBracket    Boolean  @default(false)
   canManageTimer      Boolean  @default(false)
+  canScanTickets      Boolean  @default(false)
   createdAt           DateTime @default(now())
   event               Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
@@ -140,9 +152,12 @@ model Participant {
   createdAt  DateTime @default(now())
   event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  scores      Score[]
-  penaltyLogs PenaltyLog[]
-  timerLogs   TimerLog[]
+  scores         Score[]
+  penaltyLogs    PenaltyLog[]
+  timerLogs      TimerLog[]
+  ticketOrders    TicketOrder[]
+  protestTickets  ProtestTicket[]
+  favoriteEntries FavoriteEntry[]
 
   @@unique([eventId, code])
   @@index([eventId])
@@ -334,4 +349,116 @@ model TimerLog {
   participant         Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
 
   @@index([eventId, categoryId, participantId])
+}
+
+model TicketTier {
+  id          String       @id @default(cuid())
+  eventId     String
+  name        String
+  price       Int
+  quota       Int
+  soldCount   Int          @default(0)
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  ticketItems TicketItem[]
+
+  @@index([eventId])
+}
+
+model TicketOrder {
+  id                     String       @id @default(cuid())
+  eventId                String
+  orderToken             String       @unique
+  buyerName              String
+  buyerPhone             String
+  buyerEmail             String?
+  supportedParticipantId String?
+  totalAmount            Int
+  itemsSummary           Json         @default("[]")
+  paymentProofUrl        String?
+  status                 String       @default("PENDING")
+  rejectionReason        String?
+  reviewedAt             DateTime?
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+  event                  Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  supportedParticipant   Participant? @relation(fields: [supportedParticipantId], references: [id], onDelete: SetNull)
+  items                  TicketItem[]
+
+  @@index([eventId, status])
+  @@index([supportedParticipantId])
+}
+
+model TicketItem {
+  id               String      @id @default(cuid())
+  orderId          String
+  eventId          String
+  tierId           String
+  ticketToken      String      @unique
+  ticketCode       String      @unique
+  status           String      @default("ACTIVE")
+  usedAt           DateTime?
+  scannedByJudgeId String?
+  scannedByUserId  String?
+  createdAt        DateTime    @default(now())
+  order            TicketOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  event            Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tier             TicketTier  @relation(fields: [tierId], references: [id], onDelete: Restrict)
+
+  @@index([eventId, status])
+  @@index([orderId])
+  @@index([tierId])
+}
+
+model ProtestTicket {
+  id               String      @id @default(cuid())
+  eventId          String
+  participantId    String
+  category         String
+  message          String
+  evidenceUrl      String?
+  status           String      @default("PENDING")
+  officialResponse String?
+  resolvedAt       DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  event            Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  participant      Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, status])
+  @@index([participantId])
+}
+
+model FavoriteCategory {
+  id         String          @id @default(cuid())
+  eventId    String
+  categoryId String?
+  name       String
+  sourceType String          @default("IG_MANUAL")
+  rankEnd    Int             @default(3)
+  closedAt   DateTime?
+  sortOrder  Int             @default(0)
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  event      Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  entries    FavoriteEntry[]
+
+  @@index([eventId])
+}
+
+model FavoriteEntry {
+  id                 String           @id @default(cuid())
+  favoriteCategoryId String
+  participantId      String
+  count              Int              @default(0)
+  postUrl            String?
+  updatedAt          DateTime         @updatedAt
+  favoriteCategory   FavoriteCategory @relation(fields: [favoriteCategoryId], references: [id], onDelete: Cascade)
+  participant        Participant      @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([favoriteCategoryId, participantId])
+  @@index([favoriteCategoryId])
+  @@index([participantId])
 }

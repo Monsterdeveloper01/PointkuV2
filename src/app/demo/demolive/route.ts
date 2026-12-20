@@ -9,8 +9,30 @@ import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
+const ALLOWED_STEP_PATHS: Record<string, string> = {
+  overview: "",
+  categories: "/categories",
+  participants: "/participants",
+  judges: "/judges",
+  rubric: "/rubric",
+  timer: "/timer?tab=live",
+  bracket: "/bracket",
+  "live-recap": "/live-recap",
+  awards: "/awards",
+  "leaderboard-settings": "/leaderboard-settings",
+  certificates: "/certificates",
+  reports: "/reports?tab=recap",
+  ticketing: "/ticketing",
+  protests: "/protests",
+};
+
 export async function GET(request: Request) {
   const origin = getPublicOrigin(request);
+  const url = new URL(request.url);
+  const requestedStep = (url.searchParams.get("step") ?? "overview").trim();
+  const suffix = Object.hasOwn(ALLOWED_STEP_PATHS, requestedStep)
+    ? ALLOWED_STEP_PATHS[requestedStep]
+    : "";
 
   const demoUser = await prisma.user.findUnique({
     where: { email: DEMO_USER_EMAIL },
@@ -29,7 +51,7 @@ export async function GET(request: Request) {
   }
 
   const token = await signAuthSessionToken(demoUser.id);
-  const targetUrl = `${origin}/events/${DEMO_EVENT_ID}`;
+  const targetUrl = `${origin}/events/${DEMO_EVENT_ID}${suffix}`;
 
   // Return 200 HTML handoff so strict in-app WebViews (Instagram/TikTok/WA)
   // always persist the Set-Cookie header before navigating to the demo event.

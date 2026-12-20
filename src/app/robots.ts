@@ -14,6 +14,7 @@ export default function robots(): MetadataRoute.Robots {
           "/events/",
           "/dashboard/",
           "/rekap/",
+          "/tiket/",
           "/login",
           "/register",
           "/onboarding/",

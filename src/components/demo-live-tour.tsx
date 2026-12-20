@@ -101,10 +101,10 @@ const TOUR_STOPS: TourStop[] = [
   {
     key: "awards",
     shortTitle: "Juara",
-    title: "9. Juara & Peringkat Kustom",
+    title: "9. Juara, Favorit & Suporter",
     pathSuffix: "/awards",
     description:
-      "Racik gelar juara bebas per jenjang (Juara Umum, Utama 1–3, Harapan 1–3, hingga Juara Variasi Formasi) yang otomatis menarik skor dari kriteria pilihan.",
+      "Racik gelar juara bebas (Umum, Utama, Harapan, Vafor) sekaligus Kategori Favorit Like IG (Pasukan & Danton Terfavorit) dan Klasemen Best Supporter otomatis dari tiket.",
     tip: "Aturan juara bisa langsung diduplikasi ke jenjang lain sekali klik.",
   },
   {
@@ -133,6 +133,24 @@ const TOUR_STOPS: TourStop[] = [
     description:
       "Cetak Berita Acara resmi A4, export Excel (.xlsx), atau salin Link Rekap Privat unik untuk masing-masing sekolah (/rekap/[token], otomatis noindex).",
     tip: "Coba klik ikon Preview (panah kotak) di salah satu peserta SD!",
+  },
+  {
+    key: "ticketing",
+    shortTitle: "Tiket & Gate",
+    title: "13. Tiket Suporter & QR Gate",
+    pathSuffix: "/ticketing",
+    description:
+      "Kelola kategori tiket, verifikasi bukti transfer suporter ke rekening/QRIS panitia, kirim E-Ticket ber-QR unik lewat WhatsApp, dan scan check-in gerbang anti-tiket ganda.",
+    tip: "Klasemen Best Supporter otomatis tampil terpusat di menu Juara & Peringkat.",
+  },
+  {
+    key: "protests",
+    shortTitle: "Kotak Protes",
+    title: "14. Kotak Protes Digital",
+    pathSuffix: "/protests",
+    description:
+      "Aktifkan jendela klaim/protes berbatas waktu agar PJ sekolah bisa mengirim klarifikasi langsung dari link rekap privat beserta bukti & balasan resmi panitia.",
+    tip: "Tersedia saklar terpisah dari penjualan tiket sehingga fleksibel dipakai.",
   },
 ];
 
@@ -442,13 +460,16 @@ export function DemoLiveTour({ eventId }: { eventId: string }) {
 
       {/* First-visit floating button guide */}
       {showHints && !expanded ? (
-        <div className="no-print pointer-events-none fixed top-[3.6rem] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full bg-slate-900/90 px-3 py-1 text-[10px] font-medium text-slate-200 shadow-lg ring-1 ring-white/10 backdrop-blur-sm">
-          <span>↑ Klik judul untuk detail</span>
-          <span className="text-white/30">·</span>
-          <span>Putar/jeda suara</span>
+        <div className="no-print pointer-events-none fixed top-[3.6rem] left-1/2 z-40 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900/90 px-3 py-1 text-[10px] font-medium text-slate-200 shadow-lg ring-1 ring-white/10 backdrop-blur-sm sm:gap-2">
+          <span>↑ Ketuk judul untuk detail</span>
+          <span className="hidden text-white/30 sm:inline">·</span>
+          <span className="hidden sm:inline">Putar/jeda suara</span>
           <span className="text-white/30">·</span>
           <span className="font-semibold text-sky-300">
-            Klik &ldquo;Lanjut&rdquo; untuk halaman berikutnya
+            <span className="sm:hidden">Lanjut →</span>
+            <span className="hidden sm:inline">
+              Klik &ldquo;Lanjut&rdquo; untuk halaman berikutnya
+            </span>
           </span>
         </div>
       ) : null}

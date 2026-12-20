@@ -263,13 +263,16 @@ export function DemoJudgeTour() {
       </aside>
 
       {showHints && !expanded ? (
-        <div className="no-print pointer-events-none fixed top-[3.6rem] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full bg-slate-900/90 px-3 py-1 text-[10px] font-medium text-slate-200 shadow-lg ring-1 ring-white/10 backdrop-blur-sm">
-          <span>↑ Klik judul untuk detail</span>
-          <span className="text-white/30">·</span>
-          <span>Putar/jeda suara</span>
+        <div className="no-print pointer-events-none fixed top-[3.6rem] left-1/2 z-40 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900/90 px-3 py-1 text-[10px] font-medium text-slate-200 shadow-lg ring-1 ring-white/10 backdrop-blur-sm sm:gap-2">
+          <span>↑ Ketuk judul untuk detail</span>
+          <span className="hidden text-white/30 sm:inline">·</span>
+          <span className="hidden sm:inline">Putar/jeda suara</span>
           <span className="text-white/30">·</span>
           <span className="font-semibold text-sky-300">
-            ← Kembali ke Dashboard / Daftar
+            <span className="sm:hidden">← Daftar</span>
+            <span className="hidden sm:inline">
+              ← Kembali ke Dashboard / Daftar
+            </span>
           </span>
         </div>
       ) : null}

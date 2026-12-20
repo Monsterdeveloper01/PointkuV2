@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowLeft, Database } from "lucide-react";
 import {
   CreateEventFlow,
@@ -12,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { isDemoUserEmail } from "@/core/auth/demo";
 import { requireUser } from "@/core/auth/session";
 import { prisma } from "@/lib/prisma";
 
@@ -22,7 +24,10 @@ export default async function NewEventPage({
 }: {
   searchParams: Promise<{ modules?: string }>;
 }) {
-  await requireUser("/events/new");
+  const user = await requireUser("/events/new");
+  if (isDemoUserEmail(user.email)) {
+    redirect("/demo/exit?to=/register");
+  }
   const { modules: preselectedRaw } = await searchParams;
   const initialSelectedIds = preselectedRaw
     ? preselectedRaw

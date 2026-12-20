@@ -64,6 +64,7 @@ export default async function EventPanelLayout({
         hasLeaderboard: moduleSlugs.has("leaderboard"),
         hasBracket: moduleSlugs.has("bracket"),
         hasCertificate: moduleSlugs.has("certificate"),
+        hasTicketing: moduleSlugs.has("ticketing-qr"),
         isDemoMode,
       }}
     >

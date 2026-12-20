@@ -116,6 +116,7 @@ export async function verifyActiveJudgeSession() {
       canManagePenalty: true,
       canManageBracket: true,
       canManageTimer: true,
+      canScanTickets: true,
     },
   });
 

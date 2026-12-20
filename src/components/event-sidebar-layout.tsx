@@ -19,11 +19,13 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquareWarning,
   MinusCircle,
   PlusCircle,
   ScrollText,
   Search,
   Settings2,
+  Ticket,
   Timer,
   Trophy,
   UserCheck,
@@ -53,6 +55,7 @@ export interface EventSidebarProps {
   hasLeaderboard: boolean;
   hasBracket: boolean;
   hasCertificate?: boolean;
+  hasTicketing?: boolean;
   isDemoMode?: boolean;
 }
 
@@ -149,6 +152,16 @@ export function EventSidebarShell({
             },
           ]
         : []),
+      ...(sidebar.hasTicketing
+        ? [
+            {
+              label: "Tiket & QR Gate",
+              href: `${basePath}/ticketing`,
+              icon: Ticket,
+              hint: "Suporter & scan masuk",
+            },
+          ]
+        : []),
     ];
 
     const outputItems: SidebarNavItem[] = [
@@ -191,6 +204,16 @@ export function EventSidebarShell({
             },
           ]
         : []),
+      ...(sidebar.hasTicketing
+        ? [
+            {
+              label: "Kotak Protes",
+              href: `${basePath}/protests`,
+              icon: MessageSquareWarning,
+              hint: "Sanggahan nilai peserta",
+            },
+          ]
+        : []),
       {
         label: "Berita Acara & Export",
         href: `${basePath}/reports`,
@@ -215,6 +238,7 @@ export function EventSidebarShell({
     sidebar.hasBracket,
     sidebar.hasLeaderboard,
     sidebar.hasCertificate,
+    sidebar.hasTicketing,
   ]);
 
   const trimmedQuery = searchQuery.trim().toLowerCase();

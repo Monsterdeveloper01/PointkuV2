@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { isDemoUserEmail } from "@/core/auth/demo";
 import { requireUser } from "@/core/auth/session";
 import { formatRupiah } from "@/core/cart";
 import { getEventStatusLabel, type EventStatus } from "@/core/events";
@@ -37,6 +38,7 @@ const STATUS_BADGE_VARIANT: Record<
 
 export default async function DashboardPage() {
   const user = await requireUser("/dashboard");
+  const isDemoUser = isDemoUserEmail(user.email);
   const eventResetEnabled = isEventResetEnabled();
 
   const events = await prisma.event.findMany({
@@ -76,22 +78,37 @@ export default async function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" size="sm" className="gap-1.5">
-              <Link href="/onboarding/modules">
-                <Layers className="size-4" />
-                Pilih Modul
-              </Link>
-            </Button>
-            <Button
-              asChild
-              size="sm"
-              className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              <Link href="/events/new">
-                <Plus className="size-4" />
-                Buat Event Baru
-              </Link>
-            </Button>
+            {isDemoUser ? (
+              <Button
+                asChild
+                size="sm"
+                className="gap-1.5 bg-[#2B468B] text-white hover:bg-[#233A73]"
+              >
+                <a href="/demo/exit?to=/register">
+                  Buat Event Asli (Daftar Akun)
+                  <ArrowRight className="size-4" />
+                </a>
+              </Button>
+            ) : (
+              <>
+                <Button asChild variant="outline" size="sm" className="gap-1.5">
+                  <Link href="/onboarding/modules">
+                    <Layers className="size-4" />
+                    Pilih Modul
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  size="sm"
+                  className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  <Link href="/events/new">
+                    <Plus className="size-4" />
+                    Buat Event Baru
+                  </Link>
+                </Button>
+              </>
+            )}
           </div>
         </div>
 

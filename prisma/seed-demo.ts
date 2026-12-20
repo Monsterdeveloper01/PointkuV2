@@ -53,7 +53,11 @@ async function main() {
   }
 
   const catalogModules = await prisma.module.findMany({
-    where: { slug: { in: ["rubric", "leaderboard", "bracket", "certificate"] } },
+    where: {
+      slug: {
+        in: ["rubric", "leaderboard", "bracket", "certificate", "ticketing-qr"],
+      },
+    },
   });
 
   const eventDate = new Date("2026-12-20T08:00:00+07:00");
@@ -77,6 +81,12 @@ async function main() {
       isRecapLinkEnabled: true,
       showJudgeNamesInRecap: true,
       showJudgeNotesInRecap: true,
+      isTicketingEnabled: true,
+      enableSupporterSchoolVote: true,
+      ticketPaymentInfo:
+        "Transfer Bank Jago 108049309555 a.n. Panitia Demo LKBB Nusantara 2026",
+      isProtestEnabled: true,
+      protestDeadlineAt: new Date("2026-12-27T23:59:59+07:00"),
     },
   });
 
@@ -515,6 +525,155 @@ async function main() {
       },
     ],
   });
+
+  // Sample Ticketing Tiers, Orders, Protest & Favorite Categories
+  const demoTierReg = await prisma.ticketTier.create({
+    data: {
+      eventId: event.id,
+      name: "Tiket Suporter Reguler",
+      price: 15000,
+      quota: 200,
+      soldCount: 3,
+      isActive: true,
+    },
+  });
+  await prisma.ticketTier.create({
+    data: {
+      eventId: event.id,
+      name: "VIP / Pembina",
+      price: 35000,
+      quota: 50,
+      soldCount: 1,
+      isActive: true,
+    },
+  });
+
+  const sampleSd = await prisma.participant.findFirst({
+    where: { eventId: event.id, code: "SD-01" },
+    select: { id: true },
+  });
+  const sampleSma = await prisma.participant.findFirst({
+    where: { eventId: event.id, code: "SMA-01" },
+    select: { id: true },
+  });
+
+  if (sampleSd) {
+    const approvedOrder = await prisma.ticketOrder.create({
+      data: {
+        eventId: event.id,
+        orderToken: "demo-order-approved-001",
+        buyerName: "Raka Pratama (Demo)",
+        buyerPhone: "081234567890",
+        supportedParticipantId: sampleSd.id,
+        totalAmount: 30000,
+        itemsSummary: [
+          {
+            tierId: demoTierReg.id,
+            tierName: demoTierReg.name,
+            unitPrice: 15000,
+            qty: 2,
+            subtotal: 30000,
+          },
+        ],
+        status: "APPROVED",
+        reviewedAt: new Date(),
+      },
+    });
+    await prisma.ticketItem.createMany({
+      data: [
+        {
+          orderId: approvedOrder.id,
+          eventId: event.id,
+          tierId: demoTierReg.id,
+          ticketToken: "demo-ticket-qr-token-001",
+          ticketCode: "PK-DM001",
+          status: "USED",
+          usedAt: new Date(),
+        },
+        {
+          orderId: approvedOrder.id,
+          eventId: event.id,
+          tierId: demoTierReg.id,
+          ticketToken: "demo-ticket-qr-token-002",
+          ticketCode: "PK-DM002",
+          status: "ACTIVE",
+        },
+      ],
+    });
+
+    await prisma.protestTicket.create({
+      data: {
+        eventId: event.id,
+        participantId: sampleSd.id,
+        category: "TIME_PENALTY",
+        message:
+          "Mohon verifikasi ulang durasi segmen Variasi Formasi tim SD-01 pada menit ke-08:45.",
+        status: "IN_REVIEW",
+        officialResponse:
+          "Tim panitia sedang mencocokkan rekaman timer lapangan. Hasil diumumkan maksimal 15 menit.",
+      },
+    });
+  }
+
+  if (sampleSma) {
+    await prisma.ticketOrder.create({
+      data: {
+        eventId: event.id,
+        orderToken: "demo-order-pending-002",
+        buyerName: "Siti Rahma (Demo)",
+        buyerPhone: "089876543210",
+        supportedParticipantId: sampleSma.id,
+        totalAmount: 15000,
+        itemsSummary: [
+          {
+            tierId: demoTierReg.id,
+            tierName: demoTierReg.name,
+            unitPrice: 15000,
+            qty: 1,
+            subtotal: 15000,
+          },
+        ],
+        status: "PENDING",
+      },
+    });
+  }
+
+  const favPasukan = await prisma.favoriteCategory.create({
+    data: {
+      eventId: event.id,
+      name: "Pasukan Terfavorit",
+      sourceType: "IG_MANUAL",
+      rankEnd: 3,
+      sortOrder: 0,
+    },
+  });
+  await prisma.favoriteCategory.create({
+    data: {
+      eventId: event.id,
+      name: "Best Supporter",
+      sourceType: "TICKET_SUPPORTER",
+      rankEnd: 3,
+      sortOrder: 1,
+    },
+  });
+  if (sampleSd && sampleSma) {
+    await prisma.favoriteEntry.createMany({
+      data: [
+        {
+          favoriteCategoryId: favPasukan.id,
+          participantId: sampleSd.id,
+          count: 1240,
+          postUrl: "https://instagram.com/pointku.id",
+        },
+        {
+          favoriteCategoryId: favPasukan.id,
+          participantId: sampleSma.id,
+          count: 980,
+          postUrl: "https://instagram.com/pointku.id",
+        },
+      ],
+    });
+  }
 
   console.log("Seed Live Demo selesai! Akses di: /demo/demolive");
 }

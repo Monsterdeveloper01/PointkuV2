@@ -501,4 +501,39 @@ export const USER_MANUAL_SECTIONS: ManualSection[] = [
       },
     ],
   },
+  {
+    id: "tiket-qr-gate-protes",
+    category: "Modul Aktif",
+    title: "16. Tiket Suporter, QR Gate & Kotak Protes",
+    badge: "Add-on Rp25.000",
+    summary:
+      "Kelola penjualan e-ticket suporter ber-QR Code anti-palsu, scan check-in gerbang lewat HP, klasemen Best Supporter, serta kotak protes digital berbatas waktu di link rekap privat.",
+    steps: [
+      {
+        heading: "Atur Kategori Tiket & Pembayaran",
+        detail:
+          "Buka menu Tiket & QR Gate (/events/[id]/ticketing) tab 'Pengaturan & Kategori Tiket'. Aktifkan saklar penjualan tiket, isi info rekening/QRIS panitia (uang langsung masuk ke panitia), aktifkan opsi vote sekolah bila ingin klasemen Best Supporter, lalu buat kategori tiket (mis. Reguler, VIP) beserta harga dan kuotanya.",
+      },
+      {
+        heading: "Verifikasi Pembayaran & Kirim E-Ticket",
+        detail:
+          "Suporter membeli tiket dari halaman publik /events/[id]/beli-tiket lalu mengunggah bukti transfer. Panitia memeriksa bukti di tab 'Daftar Pesanan & Verifikasi' lalu klik Setujui (e-ticket ber-QR unik otomatis terbit) atau Tolak dengan alasan. Kirim link /tiket/[orderToken] lewat tombol WhatsApp sekali klik.",
+      },
+      {
+        heading: "Scan QR Gate di Pintu Masuk",
+        detail:
+          "Panitia bisa scan langsung dari tab 'Scan QR Gate', atau centang izin 'Petugas QR Gate (Scan Tiket)' di Master Juri agar petugas OSIS login pakai PIN di /juri. Gunakan kamera HP atau ketik kode pendek cadangan (mis. PK-8F4A2). Tiket yang sudah dipakai otomatis ditolak disertai jam check-in.",
+      },
+      {
+        heading: "Kelola Kotak Protes Digital",
+        detail:
+          "Buka menu Kotak Protes (/events/[id]/protests) untuk mengaktifkan jendela pengajuan protes dan batas waktu (deadline). PJ sekolah mengajukan protes/klarifikasi langsung dari link rekap privat (/rekap/[token]) dan melihat status serta balasan resmi panitia secara terisolasi.",
+      },
+    ],
+    tips: [
+      "Pembeli dapat mengunduh E-Ticket sebagai gambar PNG langsung dari HP tanpa menunggu PDF dari server.",
+      "Kedua sub-fitur (Tiket Suporter dan Kotak Protes) memiliki saklar aktif terpisah sehingga bisa digunakan sesuai kebutuhan event.",
+      "Klasemen Suporter Terbanyak otomatis muncul di menu Juara & Peringkat (/events/[id]/awards) bersama kategori favorit berbasis Like IG (seperti Pasukan Terfavorit & Danton Terfavorit).",
+    ],
+  },
 ];

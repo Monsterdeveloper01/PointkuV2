@@ -55,6 +55,7 @@ export interface JudgeListItem {
   canManagePenalty: boolean;
   canManageBracket: boolean;
   canManageTimer: boolean;
+  canScanTickets: boolean;
   criteriaAssignments: CriteriaAssignments;
 }
 
@@ -100,6 +101,7 @@ export function JudgeManager({
   const [canManagePenalty, setCanManagePenalty] = useState(false);
   const [canManageBracket, setCanManageBracket] = useState(false);
   const [canManageTimer, setCanManageTimer] = useState(false);
+  const [canScanTickets, setCanScanTickets] = useState(false);
   const [criteriaDraft, setCriteriaDraft] = useState<CriteriaAssignments>({});
 
   // Edit modal state
@@ -109,6 +111,7 @@ export function JudgeManager({
   const [editCanManagePenalty, setEditCanManagePenalty] = useState(false);
   const [editCanManageBracket, setEditCanManageBracket] = useState(false);
   const [editCanManageTimer, setEditCanManageTimer] = useState(false);
+  const [editCanScanTickets, setEditCanScanTickets] = useState(false);
   const [editCriteriaDraft, setEditCriteriaDraft] =
     useState<CriteriaAssignments>({});
 
@@ -188,6 +191,7 @@ export function JudgeManager({
         canManagePenalty,
         canManageBracket,
         canManageTimer,
+        canScanTickets,
       });
 
       if (!result.ok) {
@@ -201,6 +205,7 @@ export function JudgeManager({
       setCanManagePenalty(false);
       setCanManageBracket(false);
       setCanManageTimer(false);
+      setCanScanTickets(false);
       setCriteriaDraft({});
       setMessage({ type: "success", text: "Juri berhasil didaftarkan." });
       router.refresh();
@@ -214,6 +219,7 @@ export function JudgeManager({
     setEditCanManagePenalty(judge.canManagePenalty);
     setEditCanManageBracket(judge.canManageBracket);
     setEditCanManageTimer(judge.canManageTimer);
+    setEditCanScanTickets(judge.canScanTickets);
     setEditCriteriaDraft(parseCriteriaAssignments(judge.criteriaAssignments));
   }
 
@@ -242,7 +248,8 @@ export function JudgeManager({
         cleanedAssignments,
         editCanManagePenalty,
         editCanManageBracket,
-        editCanManageTimer
+        editCanManageTimer,
+        editCanScanTickets
       );
       setEditingJudge(null);
       if (!result.ok) {
@@ -480,6 +487,26 @@ export function JudgeManager({
               </span>
             </label>
 
+            <label
+              htmlFor="judge-can-scan-tickets"
+              className="flex cursor-pointer items-center gap-2 rounded-md border border-sky-200 bg-sky-50/60 px-3 py-2 text-sm font-medium text-[#2B2F36]"
+            >
+              <Checkbox
+                id="judge-can-scan-tickets"
+                checked={canScanTickets}
+                onCheckedChange={(checked) =>
+                  setCanScanTickets(checked === true)
+                }
+                disabled={isPending}
+              />
+              <span>
+                Petugas QR Gate (Scan Tiket)
+                <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                  — izinkan validasi &amp; check-in tiket suporter di /juri
+                </span>
+              </span>
+            </label>
+
             {hasBracketModule ? (
               <label
                 htmlFor="judge-can-bracket"
@@ -602,6 +629,14 @@ export function JudgeManager({
                               className="border-emerald-300 bg-emerald-50 text-[11px] font-medium text-emerald-700"
                             >
                               Timekeeper
+                            </Badge>
+                          ) : null}
+                          {judge.canScanTickets ? (
+                            <Badge
+                              variant="outline"
+                              className="border-sky-300 bg-sky-50 text-[11px] font-medium text-sky-700"
+                            >
+                              Scan Tiket
                             </Badge>
                           ) : null}
                           {judge.canManageBracket ? (
@@ -737,6 +772,21 @@ export function JudgeManager({
                 disabled={isPending}
               />
               <span>Timekeeper (Timer Lapangan)</span>
+            </label>
+
+            <label
+              htmlFor="edit-can-scan-tickets"
+              className="flex cursor-pointer items-center gap-2 rounded-md border border-sky-200 bg-sky-50/60 px-3 py-2 text-sm font-medium text-[#2B2F36]"
+            >
+              <Checkbox
+                id="edit-can-scan-tickets"
+                checked={editCanScanTickets}
+                onCheckedChange={(checked) =>
+                  setEditCanScanTickets(checked === true)
+                }
+                disabled={isPending}
+              />
+              <span>Petugas QR Gate (Scan Tiket)</span>
             </label>
 
             {hasBracketModule ? (

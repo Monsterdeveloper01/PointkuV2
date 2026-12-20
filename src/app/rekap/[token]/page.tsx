@@ -10,6 +10,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { PrintReportButton } from "@/components/print-report-button";
+import { RekapProtestBox } from "@/components/rekap-protest-box";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -136,6 +137,8 @@ export default async function PrivateRecapPage({
           isRecapLinkEnabled: true,
           showJudgeNamesInRecap: true,
           showJudgeNotesInRecap: true,
+          isProtestEnabled: true,
+          protestDeadlineAt: true,
           user: { select: { organizationName: true } },
           modules: {
             where: { module: { slug: "rubric" } },
@@ -188,52 +191,77 @@ export default async function PrivateRecapPage({
       : null;
 
   // Server-only computation for rank & awards (never leaked as a participant list)
-  const [catParticipants, catScores, catPenaltyLogs, catAwardRules, catMatches] =
-    await Promise.all([
-      prisma.participant.findMany({
-        where: { eventId: event.id, categoryId: category.id },
-        select: { id: true, name: true, code: true },
-      }),
-      prisma.score.findMany({
-        where: {
-          eventId: event.id,
-          moduleSlug: "rubric",
-          participant: { categoryId: category.id },
-        },
-        select: {
-          participantId: true,
-          judgeName: true,
-          scoreData: true,
-          totalScore: true,
-          createdAt: true,
-        },
-      }),
-      prisma.penaltyLog.findMany({
-        where: { eventId: event.id, categoryId: category.id },
-        orderBy: { createdAt: "asc" },
-        select: {
-          id: true,
-          participantId: true,
-          label: true,
-          pointsPerUnit: true,
-          qty: true,
-          totalDeduction: true,
-          note: true,
-          recordedBy: true,
-          createdAt: true,
-        },
-      }),
-      prisma.awardRule.findMany({
-        where: { eventId: event.id, categoryId: category.id },
-        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      }),
-      isBracketCategory
-        ? prisma.match.findMany({
-            where: { eventId: event.id, categoryId: category.id },
-            orderBy: [{ round: "asc" }, { matchOrder: "asc" }],
-          })
-        : Promise.resolve([]),
-    ]);
+  const [
+    catParticipants,
+    catScores,
+    catPenaltyLogs,
+    catAwardRules,
+    catMatches,
+    myProtests,
+  ] = await Promise.all([
+    prisma.participant.findMany({
+      where: { eventId: event.id, categoryId: category.id },
+      select: { id: true, name: true, code: true },
+    }),
+    prisma.score.findMany({
+      where: {
+        eventId: event.id,
+        moduleSlug: "rubric",
+        participant: { categoryId: category.id },
+      },
+      select: {
+        participantId: true,
+        judgeName: true,
+        scoreData: true,
+        totalScore: true,
+        createdAt: true,
+      },
+    }),
+    prisma.penaltyLog.findMany({
+      where: { eventId: event.id, categoryId: category.id },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        participantId: true,
+        label: true,
+        pointsPerUnit: true,
+        qty: true,
+        totalDeduction: true,
+        note: true,
+        recordedBy: true,
+        createdAt: true,
+      },
+    }),
+    prisma.awardRule.findMany({
+      where: { eventId: event.id, categoryId: category.id },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    }),
+    isBracketCategory
+      ? prisma.match.findMany({
+          where: { eventId: event.id, categoryId: category.id },
+          orderBy: [{ round: "asc" }, { matchOrder: "asc" }],
+        })
+      : Promise.resolve([]),
+    event.isProtestEnabled
+      ? prisma.protestTicket.findMany({
+          where: {
+            eventId: event.id,
+            participantId: participant.id,
+          },
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            category: true,
+            message: true,
+            evidenceUrl: true,
+            status: true,
+            officialResponse: true,
+            createdAt: true,
+            resolvedAt: true,
+          },
+        })
+      : Promise.resolve([]),
+  ]);
 
   // Extract ONLY this participant's scores (deduplicated latest per judge)
   const latestByJudge = new Map<
@@ -792,6 +820,27 @@ export default async function PrivateRecapPage({
             )}
           </CardContent>
         </Card>
+
+        {event.isProtestEnabled ? (
+          <RekapProtestBox
+            recapToken={token}
+            deadlineIso={
+              event.protestDeadlineAt
+                ? event.protestDeadlineAt.toISOString()
+                : null
+            }
+            initialProtests={myProtests.map((p) => ({
+              id: p.id,
+              category: p.category,
+              message: p.message,
+              evidenceUrl: p.evidenceUrl,
+              status: p.status,
+              officialResponse: p.officialResponse,
+              createdAt: p.createdAt.toISOString(),
+              resolvedAt: p.resolvedAt ? p.resolvedAt.toISOString() : null,
+            }))}
+          />
+        ) : null}
 
         <p className="text-center text-xs text-muted-foreground">
           Dokumen ini dihasilkan otomatis oleh <strong>PointKu</strong>. Hanya

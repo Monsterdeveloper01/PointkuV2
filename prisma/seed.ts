@@ -160,7 +160,7 @@ const initialModules = [
     useCase: "Lomba Paskibra/LKBB, turnamen futsal, basket, dan kompetisi dance",
     price: 25000,
     isActive: true,
-    comingSoon: true,
+    comingSoon: false,
   },
   {
     slug: "participant-report",

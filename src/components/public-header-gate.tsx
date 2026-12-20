@@ -10,6 +10,8 @@ export function PublicHeaderGate({ children }: { children: React.ReactNode }) {
   if (
     pathname === "/juri" ||
     pathname.startsWith("/juri/") ||
+    pathname === "/tiket" ||
+    pathname.startsWith("/tiket/") ||
     pathname === "/pk-ops-9f4k2m7q" ||
     pathname.startsWith("/pk-ops-9f4k2m7q/")
   ) {

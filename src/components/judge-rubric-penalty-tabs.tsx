@@ -1,22 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { ClipboardCheck, GitFork, MinusCircle, Timer } from "lucide-react";
+import { ClipboardCheck, GitFork, MinusCircle, QrCode, Timer } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type JudgeTabKey = "rubric" | "penalty" | "bracket" | "timer";
+type JudgeTabKey = "rubric" | "penalty" | "bracket" | "timer" | "gate";
 
 export function JudgeRubricPenaltyTabs({
   rubricPanel,
   penaltyPanel,
   bracketPanel,
   timerPanel,
+  gatePanel,
   defaultTab,
 }: {
   rubricPanel?: React.ReactNode;
   penaltyPanel?: React.ReactNode;
   bracketPanel?: React.ReactNode;
   timerPanel?: React.ReactNode;
+  gatePanel?: React.ReactNode;
   defaultTab?: JudgeTabKey;
 }) {
   const firstTab: JudgeTabKey =
@@ -27,7 +29,9 @@ export function JudgeRubricPenaltyTabs({
         ? "timer"
         : penaltyPanel
           ? "penalty"
-          : "bracket");
+          : bracketPanel
+            ? "bracket"
+            : "gate");
   const [tab, setTab] = useState<JudgeTabKey>(firstTab);
 
   return (
@@ -93,6 +97,21 @@ export function JudgeRubricPenaltyTabs({
             Skor Bracket
           </button>
         ) : null}
+        {gatePanel ? (
+          <button
+            type="button"
+            onClick={() => setTab("gate")}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors",
+              tab === "gate"
+                ? "bg-[#2B468B] text-white shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <QrCode className="size-4" />
+            Scan Tiket Gate
+          </button>
+        ) : null}
       </div>
 
       {tab === "rubric" && rubricPanel
@@ -101,7 +120,9 @@ export function JudgeRubricPenaltyTabs({
           ? timerPanel
           : tab === "penalty" && penaltyPanel
             ? penaltyPanel
-            : bracketPanel}
+            : tab === "bracket" && bracketPanel
+              ? bracketPanel
+              : gatePanel}
     </div>
   );
 }
