@@ -208,9 +208,13 @@ export default async function JudgePortalPage() {
     ? parseEventRubricConfig(rubricEventModule.config)
     : null;
 
-  const categorySummaries = allowedCategories.map((cat) => {
-    const cfg =
-      cat.format !== "BRACKET" ? eventRubricConfig?.byCategory[cat.id] : null;
+  const rubricAllowedCategories = allowedCategories.filter(
+    (c) => c.format !== "BRACKET"
+  );
+  const rubricCategoryIdSet = new Set(rubricAllowedCategories.map((c) => c.id));
+
+  const categorySummaries = rubricAllowedCategories.map((cat) => {
+    const cfg = eventRubricConfig?.byCategory[cat.id];
     const assignedCount = cfg
       ? cfg.sections.filter((sec) =>
           canJudgeAccessSection(
@@ -441,15 +445,21 @@ export default async function JudgePortalPage() {
     });
   }
 
-  const pickerParticipants: JudgePickerParticipant[] = participants.map((p) => ({
-    id: p.id,
-    code: p.code,
-    categoryId: p.category.id,
-    categoryName: p.category.name,
-    score: latestScoreByParticipant.get(p.id) ?? null,
-  }));
+  const pickerParticipants: JudgePickerParticipant[] = participants
+    .filter((p) => rubricCategoryIdSet.has(p.category.id))
+    .map((p) => ({
+      id: p.id,
+      code: p.code,
+      categoryId: p.category.id,
+      categoryName: p.category.name,
+      score: latestScoreByParticipant.get(p.id) ?? null,
+    }));
 
-  const rubricPanel = (
+  const showRubricPanel =
+    hasAnyAssignedRubric ||
+    (!canUseBracket && !canUseTimer && !canScanTickets && !canUsePenalty);
+
+  const rubricPanel = showRubricPanel ? (
     <JudgeParticipantPicker
       eventTitle={verified.event.title}
       judgeName={verified.judge.name}
@@ -457,16 +467,18 @@ export default async function JudgePortalPage() {
       allowedCategories={categorySummaries}
       participants={pickerParticipants}
     />
-  );
+  ) : null;
 
   const penaltyPanel = canUsePenalty ? (
     <JudgePenaltyPanel
-      categories={allowedCategories}
-      participants={participants.map((p) => ({
-        id: p.id,
-        categoryId: p.category.id,
-        code: p.code,
-      }))}
+      categories={rubricAllowedCategories}
+      participants={participants
+        .filter((p) => rubricCategoryIdSet.has(p.category.id))
+        .map((p) => ({
+          id: p.id,
+          categoryId: p.category.id,
+          code: p.code,
+        }))}
       rules={penaltyRules.map((r) => ({
         id: r.id,
         categoryId: r.categoryId,
@@ -504,7 +516,7 @@ export default async function JudgePortalPage() {
   const timerPanel = canUseTimer ? (
     <JudgeTimerPanel
       eventId={verified.event.id}
-      categories={allowedCategories.map((cat) => {
+      categories={rubricAllowedCategories.map((cat) => {
         const cfgRow = timerConfigs.find((tc) => tc.categoryId === cat.id);
         const catParts = participants
           .filter((p) => p.category.id === cat.id)

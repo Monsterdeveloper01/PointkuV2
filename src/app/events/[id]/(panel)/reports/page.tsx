@@ -103,7 +103,7 @@ export default async function EventReportsPage({
           },
         }),
         prisma.match.findMany({
-          where: { eventId: event.id, categoryId: activeCategory.id },
+          where: { eventId: event.id, categoryId: activeCategory.id, stage: "KNOCKOUT" },
           orderBy: [{ round: "asc" }, { matchOrder: "asc" }],
         }),
         prisma.penaltyLog.findMany({
@@ -120,7 +120,7 @@ export default async function EventReportsPage({
       ])
     : [[], [], [], [], []];
 
-  const isBracketCategory = matches.length > 0;
+  const isBracketCategory = activeCategory?.format === "BRACKET";
   const activeRubricConfig = activeCategory
     ? getCategoryRubricConfig(event.modules[0]?.config, activeCategory.id)
     : null;

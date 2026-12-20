@@ -34,7 +34,7 @@ export default async function JudgeScoreParticipantPage({
           name: true,
           code: true,
           categoryId: true,
-          category: { select: { id: true, name: true } },
+          category: { select: { id: true, name: true, format: true } },
         },
       }),
       prisma.eventModule.findFirst({
@@ -73,6 +73,7 @@ export default async function JudgeScoreParticipantPage({
   }
 
   if (
+    participant.category.format === "BRACKET" ||
     !canJudgeAccessCategory(verified.judge.categoryIds, participant.categoryId)
   ) {
     redirect("/juri");

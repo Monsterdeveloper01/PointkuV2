@@ -123,28 +123,32 @@ export function aggregateLeaderboardByCriteria(
         };
       }
 
-      // Average each Sub-Criterion strictly across judges who scored that item
-      const avgItemScores: Record<string, number> = {};
+      // Aggregate each Sub-Criterion strictly across judges who scored that item,
+      // respecting section-level judgeAggregation ("SUM" vs "AVG")
+      const aggregatedItemScores: Record<string, number> = {};
       let anyItemScored = false;
 
-      for (const item of flatItems) {
-        let sum = 0;
-        let count = 0;
-        for (const entry of entries) {
-          const val = entry.itemScores[item.id];
-          if (val !== undefined && Number.isFinite(val)) {
-            sum += val;
-            count += 1;
+      for (const sec of rubricConfig.sections) {
+        const useSum = sec.judgeAggregation === "SUM";
+        for (const item of sec.items) {
+          let sum = 0;
+          let count = 0;
+          for (const entry of entries) {
+            const val = entry.itemScores[item.id];
+            if (val !== undefined && Number.isFinite(val)) {
+              sum += val;
+              count += 1;
+            }
           }
-        }
-        if (count > 0) {
-          avgItemScores[item.id] = sum / count;
-          anyItemScored = true;
+          if (count > 0) {
+            aggregatedItemScores[item.id] = useSum ? sum : sum / count;
+            anyItemScored = true;
+          }
         }
       }
 
       const finalScore = anyItemScored
-        ? calculateCategoryRubricScore(rubricConfig, avgItemScores)
+        ? calculateCategoryRubricScore(rubricConfig, aggregatedItemScores)
         : roundToTwo(
             entries.reduce((acc, e) => acc + e.totalScore, 0) / entries.length
           );

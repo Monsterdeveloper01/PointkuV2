@@ -1,4 +1,8 @@
 import { prisma } from "@/lib/prisma";
+import {
+  computeGroupStandings,
+  normalizeTournamentFormat,
+} from "@/modules/bracket/group-stage";
 import { deriveBracketPlacements } from "@/modules/bracket/placements";
 import { computeAwardsForCategory } from "@/modules/leaderboard/awards";
 import { parseEventRubricConfig } from "@/modules/rubric/validation";
@@ -63,13 +67,27 @@ export async function loadEventCertificateRecipients(
       matches: {
         orderBy: [{ round: "asc" }, { matchOrder: "asc" }],
         select: {
+          id: true,
           categoryId: true,
+          groupId: true,
           stage: true,
           round: true,
           participantAId: true,
           participantBId: true,
+          scoreA: true,
+          scoreB: true,
+          isDraw: true,
           winnerId: true,
           status: true,
+        },
+      },
+      tournamentGroups: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: {
+          id: true,
+          categoryId: true,
+          name: true,
+          teams: { select: { participantId: true } },
         },
       },
     },
@@ -127,21 +145,54 @@ export async function loadEventCertificateRecipients(
       };
     };
 
-    // Winners: Bracket OR AwardRule
+    // Winners: Bracket (Knockout / Group-Knockout / Round-Robin) OR AwardRule
     if (cat.format === "BRACKET") {
       const catMatches = event.matches.filter((m) => m.categoryId === cat.id);
-      const placements = deriveBracketPlacements(catMatches, catParticipants);
-      if (placements.champion) {
-        recipients.push(makeRecipient(placements.champion, "Juara 1", true, "J1"));
-      }
-      if (placements.runnerUp) {
-        recipients.push(makeRecipient(placements.runnerUp, "Juara 2", true, "J2"));
-      }
-      placements.semifinalists.forEach((semi, idx) => {
-        recipients.push(
-          makeRecipient(semi, "Juara 3 Bersama", true, `J3${idx + 1}`)
+      if (normalizeTournamentFormat(cat.tournamentFormat) === "ROUND_ROBIN") {
+        const catGroups = event.tournamentGroups.filter(
+          (g) => g.categoryId === cat.id
         );
-      });
+        const multiGroup = catGroups.length > 1;
+        for (const g of catGroups) {
+          const teamIds = new Set(g.teams.map((t) => t.participantId));
+          const gTeams = catParticipants.filter((p) => teamIds.has(p.id));
+          const gMatches = catMatches.filter(
+            (m) => m.stage === "GROUP" && m.groupId === g.id
+          );
+          const standings = computeGroupStandings({
+            teams: gTeams,
+            matches: gMatches,
+            pointsWin: cat.pointsWin,
+            pointsDraw: cat.pointsDraw,
+            pointsLoss: cat.pointsLoss,
+          });
+          standings
+            .filter((row) => row.mp > 0 && row.rank <= 3)
+            .forEach((row) => {
+              const p = catParticipants.find((x) => x.id === row.participantId);
+              if (!p) return;
+              const label = multiGroup
+                ? `Juara ${row.rank} (${g.name})`
+                : `Juara ${row.rank}`;
+              recipients.push(
+                makeRecipient(p, label, true, `RR${row.rank}`)
+              );
+            });
+        }
+      } else {
+        const placements = deriveBracketPlacements(catMatches, catParticipants);
+        if (placements.champion) {
+          recipients.push(makeRecipient(placements.champion, "Juara 1", true, "J1"));
+        }
+        if (placements.runnerUp) {
+          recipients.push(makeRecipient(placements.runnerUp, "Juara 2", true, "J2"));
+        }
+        placements.semifinalists.forEach((semi, idx) => {
+          recipients.push(
+            makeRecipient(semi, "Juara 3 Bersama", true, `J3${idx + 1}`)
+          );
+        });
+      }
     } else {
       const catRules = event.awardRules.filter((r) => r.categoryId === cat.id);
       if (catRules.length > 0) {

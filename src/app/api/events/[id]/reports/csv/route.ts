@@ -78,7 +78,7 @@ export async function GET(
       select: { id: true, name: true, code: true },
     }),
     prisma.match.findMany({
-      where: { eventId: event.id, categoryId: category.id },
+      where: { eventId: event.id, categoryId: category.id, stage: "KNOCKOUT" },
       orderBy: [{ round: "asc" }, { matchOrder: "asc" }],
       select: {
         round: true,
