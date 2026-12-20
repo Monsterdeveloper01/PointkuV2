@@ -3,6 +3,10 @@
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/events/actions";
 import { getCurrentUser } from "@/core/auth/session";
+import {
+  PAYMENT_LOCKED_ERROR,
+  isEventPaymentUnlocked,
+} from "@/core/payments/guard";
 import { prisma } from "@/lib/prisma";
 import {
   generateSingleEliminationFromSlots,
@@ -29,6 +33,8 @@ async function assertOwnedBracketEvent(eventId: string) {
     },
     select: {
       id: true,
+      status: true,
+      paymentStatus: true,
       modules: {
         where: { module: { slug: "bracket" } },
         take: 1,
@@ -39,6 +45,9 @@ async function assertOwnedBracketEvent(eventId: string) {
 
   if (!event) {
     return { ok: false as const, error: "Akses ditolak atau event tidak ditemukan." };
+  }
+  if (!isEventPaymentUnlocked(event)) {
+    return { ok: false as const, error: PAYMENT_LOCKED_ERROR };
   }
   if (event.modules.length === 0) {
     return {

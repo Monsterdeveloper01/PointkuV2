@@ -3,6 +3,10 @@
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/events/actions";
 import { getCurrentUser } from "@/core/auth/session";
+import {
+  PAYMENT_LOCKED_ERROR,
+  isEventPaymentUnlocked,
+} from "@/core/payments/guard";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import type {
@@ -30,13 +34,16 @@ async function assertOwnedEventAndRubric(eventId: string) {
       id: eventId,
       OR: [{ userId: user.id }, { userId: null }],
     },
-    select: { id: true },
+    select: { id: true, status: true, paymentStatus: true },
   });
   if (!ownedEvent) {
     return {
       ok: false as const,
       error: "Akses ditolak atau event tidak ditemukan.",
     };
+  }
+  if (!isEventPaymentUnlocked(ownedEvent)) {
+    return { ok: false as const, error: PAYMENT_LOCKED_ERROR };
   }
 
   const eventModule = await prisma.eventModule.findFirst({

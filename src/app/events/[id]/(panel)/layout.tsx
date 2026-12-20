@@ -1,6 +1,7 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { EventSidebarShell } from "@/components/event-sidebar-layout";
 import { requireUser } from "@/core/auth/session";
+import { isEventPaymentUnlocked } from "@/core/payments/guard";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ export default async function EventPanelLayout({
       id: true,
       title: true,
       status: true,
+      paymentStatus: true,
       modules: {
         select: { module: { select: { slug: true } } },
       },
@@ -39,6 +41,10 @@ export default async function EventPanelLayout({
 
   if (!event) {
     notFound();
+  }
+
+  if (!isEventPaymentUnlocked(event)) {
+    redirect(`/events/${event.id}/payment`);
   }
 
   const moduleSlugs = new Set(event.modules.map((m) => m.module.slug));

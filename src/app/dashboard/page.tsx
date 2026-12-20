@@ -13,6 +13,8 @@ import {
 import { requireUser } from "@/core/auth/session";
 import { formatRupiah } from "@/core/cart";
 import { getEventStatusLabel, type EventStatus } from "@/core/events";
+import { getPaymentStatusLabel } from "@/core/payments/config";
+import { isEventPaymentUnlocked } from "@/core/payments/guard";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -104,67 +106,112 @@ export default async function DashboardPage() {
           </Card>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {events.map((event) => (
-              <Card
-                key={event.id}
-                className="flex flex-col justify-between bg-white transition-shadow duration-200 hover:shadow-md"
-              >
-                <CardHeader className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <CardTitle className="text-base leading-snug">
-                      {event.title}
-                    </CardTitle>
-                    <Badge variant={STATUS_BADGE_VARIANT[event.status]}>
-                      {getEventStatusLabel(event.status)}
-                    </Badge>
-                  </div>
-                  <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                    {event.eventDate ? (
-                      <span className="inline-flex items-center gap-1">
-                        <Calendar className="size-3" />
-                        {new Intl.DateTimeFormat("id-ID", {
-                          dateStyle: "medium",
-                        }).format(event.eventDate)}
+            {events.map((event) => {
+              const unlocked = isEventPaymentUnlocked(event);
+              return (
+                <Card
+                  key={event.id}
+                  className="flex flex-col justify-between bg-white transition-shadow duration-200 hover:shadow-md"
+                >
+                  <CardHeader className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <CardTitle className="text-base leading-snug">
+                        {event.title}
+                      </CardTitle>
+                      {unlocked ? (
+                        <Badge variant={STATUS_BADGE_VARIANT[event.status]}>
+                          {getEventStatusLabel(event.status)}
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant={
+                            event.paymentStatus === "REJECTED"
+                              ? "destructive"
+                              : "secondary"
+                          }
+                          className={
+                            event.paymentStatus === "PENDING"
+                              ? "bg-amber-100 text-amber-800 hover:bg-amber-100"
+                              : undefined
+                          }
+                        >
+                          {getPaymentStatusLabel(event.paymentStatus)}
+                        </Badge>
+                      )}
+                    </div>
+                    <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                      {event.eventDate ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="size-3" />
+                          {new Intl.DateTimeFormat("id-ID", {
+                            dateStyle: "medium",
+                          }).format(event.eventDate)}
+                        </span>
+                      ) : null}
+                      <span>
+                        {unlocked
+                          ? `PIN: ${event.judgePin}`
+                          : "PIN aktif setelah pembayaran disetujui"}
                       </span>
-                    ) : null}
-                    <span>PIN: {event.judgePin}</span>
-                  </CardDescription>
-                </CardHeader>
+                    </CardDescription>
+                  </CardHeader>
 
-                <CardContent className="grid grid-cols-3 gap-2 text-center text-xs">
-                  <div className="rounded-lg bg-[#F8F9FA] p-2">
-                    <p className="font-bold text-foreground">
-                      {event._count.categories}
-                    </p>
-                    <p className="text-muted-foreground">Jenjang</p>
-                  </div>
-                  <div className="rounded-lg bg-[#F8F9FA] p-2">
-                    <p className="font-bold text-foreground">
-                      {event._count.participants}
-                    </p>
-                    <p className="text-muted-foreground">Peserta</p>
-                  </div>
-                  <div className="rounded-lg bg-[#F8F9FA] p-2">
-                    <p className="font-bold text-foreground">
-                      {event._count.judges}
-                    </p>
-                    <p className="text-muted-foreground">Juri</p>
-                  </div>
-                </CardContent>
+                  <CardContent className="grid grid-cols-3 gap-2 text-center text-xs">
+                    <div className="rounded-lg bg-[#F8F9FA] p-2">
+                      <p className="font-bold text-foreground">
+                        {event._count.categories}
+                      </p>
+                      <p className="text-muted-foreground">Jenjang</p>
+                    </div>
+                    <div className="rounded-lg bg-[#F8F9FA] p-2">
+                      <p className="font-bold text-foreground">
+                        {event._count.participants}
+                      </p>
+                      <p className="text-muted-foreground">Peserta</p>
+                    </div>
+                    <div className="rounded-lg bg-[#F8F9FA] p-2">
+                      <p className="font-bold text-foreground">
+                        {event._count.judges}
+                      </p>
+                      <p className="text-muted-foreground">Juri</p>
+                    </div>
+                  </CardContent>
 
-                <CardFooter className="flex items-center justify-between border-t pt-3">
-                  <span className="text-xs font-semibold tabular-nums text-muted-foreground">
-                    {formatRupiah(event.totalPrice)}
-                  </span>
-                  <Button asChild variant="outline" size="sm" className="gap-1">
-                    <Link href={`/events/${event.id}`}>
-                      Kelola
-                      <ArrowRight className="size-3.5" />
-                    </Link>
-                  </Button>
-                </CardFooter>
-              </Card>
-            ))}
+                  <CardFooter className="flex items-center justify-between border-t pt-3">
+                    <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                      {formatRupiah(event.totalPrice)}
+                    </span>
+                    {unlocked ? (
+                      <Button asChild variant="outline" size="sm" className="gap-1">
+                        <Link href={`/events/${event.id}`}>
+                          Kelola
+                          <ArrowRight className="size-3.5" />
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button
+                        asChild
+                        size="sm"
+                        className={
+                          event.paymentStatus === "PENDING"
+                            ? "gap-1 bg-amber-600 text-white hover:bg-amber-700"
+                            : "gap-1 bg-[#D6000D] text-white hover:bg-[#B5000B]"
+                        }
+                      >
+                        <Link href={`/events/${event.id}/payment`}>
+                          {event.paymentStatus === "PENDING"
+                            ? "Cek Status"
+                            : event.paymentStatus === "REJECTED"
+                              ? "Upload Ulang"
+                              : "Bayar Sekarang"}
+                          <ArrowRight className="size-3.5" />
+                        </Link>
+                      </Button>
+                    )}
+                  </CardFooter>
+                </Card>
+              );
+            })}
           </div>
         )}
       </div>

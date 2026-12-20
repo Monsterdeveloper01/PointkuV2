@@ -8,6 +8,7 @@ import {
   validateParticipantInput,
 } from "@/core/events/validation";
 import { parseCriteriaAssignments } from "@/core/judge-auth";
+import { isEventPaymentUnlocked } from "@/core/payments/guard";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { buildLeaderboardConfig } from "@/modules/leaderboard/visibility";
@@ -22,9 +23,9 @@ async function assertEventOwner(eventId: string): Promise<boolean> {
       id: eventId,
       OR: [{ userId: user.id }, { userId: null }],
     },
-    select: { id: true },
+    select: { id: true, status: true, paymentStatus: true },
   });
-  return Boolean(event);
+  return Boolean(event && isEventPaymentUnlocked(event));
 }
 
 function revalidateEventPaths(eventId: string) {

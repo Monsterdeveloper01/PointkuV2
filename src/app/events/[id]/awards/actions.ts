@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/events/actions";
 import { getCurrentUser } from "@/core/auth/session";
+import { isEventPaymentUnlocked } from "@/core/payments/guard";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
@@ -19,9 +20,9 @@ async function assertEventOwner(eventId: string): Promise<boolean> {
       id: eventId,
       OR: [{ userId: user.id }, { userId: null }],
     },
-    select: { id: true },
+    select: { id: true, status: true, paymentStatus: true },
   });
-  return Boolean(event);
+  return Boolean(event && isEventPaymentUnlocked(event));
 }
 
 function revalidateAwardPaths(eventId: string) {
