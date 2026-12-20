@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -80,19 +80,61 @@ export function JudgeScoreForm({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [isPenaltyPending, startPenaltyTransition] = useTransition();
+  const draftKey = `pointku-judge-draft:${participant.id}`;
+  const draftLoadedRef = useRef(true);
+
+  const readDraft = () => {
+    if (typeof window === "undefined") return null;
+    try {
+      const raw = window.localStorage.getItem(draftKey);
+      if (!raw) return null;
+      return JSON.parse(raw) as {
+        scoreInputs?: Record<string, string>;
+        notes?: string;
+      };
+    } catch {
+      return null;
+    }
+  };
 
   const [scoreInputs, setScoreInputs] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
-    if (!rubric) return init;
-    for (const section of rubric.sections) {
-      for (const item of section.items) {
-        const val = participant.existingScores[item.id];
-        init[item.id] = val !== undefined ? String(val) : "";
+    if (rubric) {
+      for (const section of rubric.sections) {
+        for (const item of section.items) {
+          const val = participant.existingScores[item.id];
+          init[item.id] = val !== undefined ? String(val) : "";
+        }
       }
+    }
+    const draft = readDraft();
+    if (draft?.scoreInputs && typeof draft.scoreInputs === "object") {
+      return { ...init, ...draft.scoreInputs };
     }
     return init;
   });
-  const [notes, setNotes] = useState<string>(participant.existingNotes);
+  const [notes, setNotes] = useState<string>(() => {
+    const draft = readDraft();
+    return typeof draft?.notes === "string"
+      ? draft.notes
+      : participant.existingNotes;
+  });
+  const [draftRestored, setDraftRestored] = useState<boolean>(() =>
+    Boolean(readDraft())
+  );
+
+  // Auto-save draft locally on every change
+  useEffect(() => {
+    if (!draftLoadedRef.current) return;
+    try {
+      window.localStorage.setItem(
+        draftKey,
+        JSON.stringify({ scoreInputs, notes, updatedAt: Date.now() })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [draftKey, scoreInputs, notes]);
   const [message, setMessage] = useState<{
     type: "error" | "success";
     text: string;
@@ -178,6 +220,14 @@ export function JudgeScoreForm({
         setMessage({ type: "error", text: result.error });
         return;
       }
+
+      // Clear local draft only after server confirms save
+      try {
+        window.localStorage.removeItem(draftKey);
+      } catch {
+        // Ignore
+      }
+      setDraftRestored(false);
 
       if (goNext && nextParticipant) {
         router.push(`/juri/nilai/${nextParticipant.id}`);
@@ -279,6 +329,14 @@ export function JudgeScoreForm({
                   <Badge className="gap-1 bg-emerald-600 text-[10px] text-white hover:bg-emerald-600">
                     <CheckCircle2 className="size-3" />
                     Sudah dinilai
+                  </Badge>
+                ) : null}
+                {draftRestored ? (
+                  <Badge
+                    variant="outline"
+                    className="border-amber-300 bg-amber-50 text-[10px] text-amber-800"
+                  >
+                    Draf dipulihkan
                   </Badge>
                 ) : null}
               </div>

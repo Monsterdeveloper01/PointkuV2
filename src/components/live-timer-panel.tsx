@@ -99,9 +99,14 @@ export function LiveTimerPanel({
     [config]
   );
 
-  const [state, setState] = useState<PersistedTimerState>(() => {
+  const [selectedParticipantId, setSelectedParticipantId] = useState(
+    participants[0]?.id ?? ""
+  );
+  const participantStorageKey = `${storageKeyPrefix}:${config.categoryId}:${selectedParticipantId || "none"}`;
+
+  function loadPersistedForParticipant(pid: string): PersistedTimerState {
     const empty: PersistedTimerState = {
-      participantId: participants[0]?.id ?? "",
+      participantId: pid,
       segmentIndex: 0,
       segmentAccumulated: activeSegments.map(() => 0),
       isRunning: false,
@@ -109,19 +114,17 @@ export function LiveTimerPanel({
       isFinished: false,
       manualCorrectionDelta: 0,
     };
-    if (typeof window === "undefined") return empty;
+    if (typeof window === "undefined" || !pid) return empty;
     try {
-      const raw = window.localStorage.getItem(storageKey);
+      const key = `${storageKeyPrefix}:${config.categoryId}:${pid}`;
+      const raw = window.localStorage.getItem(key);
       if (!raw) return empty;
       const parsed = JSON.parse(raw) as Partial<PersistedTimerState>;
-      const validPid = participants.some((p) => p.id === parsed.participantId)
-        ? parsed.participantId!
-        : (participants[0]?.id ?? "");
       const arr = activeSegments.map((_, i) =>
         Math.max(0, Number(parsed.segmentAccumulated?.[i] ?? 0))
       );
       return {
-        participantId: validPid,
+        participantId: pid,
         segmentIndex: Math.min(
           Math.max(0, Number(parsed.segmentIndex ?? 0)),
           activeSegments.length - 1
@@ -136,7 +139,11 @@ export function LiveTimerPanel({
     } catch {
       return empty;
     }
-  });
+  }
+
+  const [state, setState] = useState<PersistedTimerState>(() =>
+    loadPersistedForParticipant(participants[0]?.id ?? "")
+  );
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
@@ -146,17 +153,24 @@ export function LiveTimerPanel({
   } | null>(null);
   const hydratedRef = useRef(false);
 
-  // Persist timer state to localStorage so accidental refreshes never lose elapsed time
+  // Persist EACH participant's timer state independently so switching participants never wipes it
   useEffect(() => {
     if (!hydratedRef.current) {
       hydratedRef.current = true;
     }
+    if (!state.participantId) return;
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(state));
+      window.localStorage.setItem(participantStorageKey, JSON.stringify(state));
     } catch {
       // Ignore storage quota errors
     }
-  }, [storageKey, state]);
+  }, [participantStorageKey, state]);
+
+  function handleSelectParticipant(pid: string) {
+    setMessage(null);
+    setSelectedParticipantId(pid);
+    setState(loadPersistedForParticipant(pid));
+  }
 
   // Smooth tick while running
   useEffect(() => {
@@ -201,6 +215,8 @@ export function LiveTimerPanel({
           )
       : 0;
 
+  const isPendingStorageUnused = storageKey;
+  void isPendingStorageUnused;
   const effectiveCurrentLimit = Math.max(
     0,
     currentSeg.durationSeconds + carryOverBonus
@@ -396,9 +412,9 @@ export function LiveTimerPanel({
             </Label>
             <select
               id={`timer-participant-${config.categoryId}`}
-              value={state.participantId}
-              disabled={state.isRunning || isPending}
-              onChange={(e) => performReset(e.target.value)}
+              value={selectedParticipantId}
+              disabled={isPending}
+              onChange={(e) => handleSelectParticipant(e.target.value)}
               className="flex h-11 w-full rounded-lg border border-input bg-white px-3 text-sm font-medium shadow-xs outline-none"
             >
               {participants.length === 0 ? (
@@ -440,53 +456,93 @@ export function LiveTimerPanel({
             </div>
           ) : null}
 
-          {/* Giant Stopwatch Display */}
+          {/* Broadcast Dark Digital Chronograph Display */}
           <div
             className={
               isOvertime
-                ? "rounded-2xl border-2 border-[#D6000D] bg-white px-4 py-8 text-center"
-                : "rounded-2xl border-2 border-[#2B468B]/20 bg-[#F8FAFC] px-4 py-8 text-center"
+                ? "relative overflow-hidden rounded-2xl border-2 border-[#D6000D] bg-gradient-to-br from-[#2B0A0D] via-slate-950 to-slate-950 px-5 py-9 text-center text-white shadow-lg"
+                : "relative overflow-hidden rounded-2xl border border-slate-800 bg-gradient-to-br from-[#0F1E42] via-slate-950 to-slate-950 px-5 py-9 text-center text-white shadow-lg"
             }
           >
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {currentSeg.name}
+            <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
+              <span
+                className={
+                  isOvertime
+                    ? "inline-flex items-center gap-1.5 rounded-full bg-[#D6000D]/25 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-red-300 ring-1 ring-red-500/40"
+                    : state.isRunning
+                      ? "inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-500/40"
+                      : "inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-300 ring-1 ring-white/15"
+                }
+              >
+                <span
+                  className={
+                    isOvertime
+                      ? "size-2 animate-ping rounded-full bg-red-400"
+                      : state.isRunning
+                        ? "size-2 animate-pulse rounded-full bg-emerald-400"
+                        : "size-2 rounded-full bg-slate-400"
+                  }
+                />
+                {currentSeg.name}
+              </span>
+
               {carryOverBonus !== 0 ? (
-                <span className="ml-2 text-[#2B468B]">
-                  (Jatah: {formatSecondsMMSS(currentSeg.durationSeconds)}{" "}
-                  {carryOverBonus > 0 ? "+" : "−"}{" "}
-                  {formatSecondsMMSS(Math.abs(carryOverBonus))} ={" "}
-                  {formatSecondsMMSS(effectiveCurrentLimit)})
+                <span className="rounded-full bg-sky-500/20 px-2.5 py-1 font-mono text-[11px] font-semibold text-sky-200 ring-1 ring-sky-400/30">
+                  Carry-over {carryOverBonus > 0 ? "+" : "−"}
+                  {formatSecondsMMSS(Math.abs(carryOverBonus))} → Batas{" "}
+                  {formatSecondsMMSS(effectiveCurrentLimit)}
                 </span>
               ) : (
-                <span className="ml-2">
-                  (Batas {formatSecondsMMSS(effectiveCurrentLimit)})
+                <span className="rounded-full bg-white/5 px-2.5 py-1 font-mono text-[11px] text-slate-300">
+                  Batas {formatSecondsMMSS(effectiveCurrentLimit)}
                 </span>
               )}
-            </p>
+            </div>
 
             <p
               className={
                 isOvertime
-                  ? "mt-2 font-mono text-6xl font-extrabold tracking-tight tabular-nums text-[#D6000D] sm:text-7xl"
-                  : "mt-2 font-mono text-6xl font-extrabold tracking-tight tabular-nums text-[#2B2F36] sm:text-7xl"
+                  ? "font-mono text-7xl font-black tracking-tight tabular-nums text-red-400 drop-shadow-[0_0_24px_rgba(239,68,68,0.45)] sm:text-8xl"
+                  : "font-mono text-7xl font-black tracking-tight tabular-nums text-white drop-shadow-[0_0_20px_rgba(59,130,246,0.3)] sm:text-8xl"
               }
             >
               {formatSecondsMMSS(currentSegUsed)}
             </p>
 
-            <p className="mt-2 text-sm font-medium tabular-nums text-muted-foreground">
+            {/* Sleek progress bar */}
+            <div className="mx-auto mt-5 h-2 max-w-md overflow-hidden rounded-full bg-white/10">
+              <div
+                className={
+                  isOvertime
+                    ? "h-full rounded-full bg-[#D6000D] transition-all duration-300"
+                    : "h-full rounded-full bg-gradient-to-r from-[#3B82F6] to-emerald-400 transition-all duration-300"
+                }
+                style={{
+                  width: `${
+                    effectiveCurrentLimit > 0
+                      ? Math.min(100, (currentSegUsed / effectiveCurrentLimit) * 100)
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+
+            <p className="mt-4 text-xs font-medium tabular-nums text-slate-300 sm:text-sm">
               {isOvertime ? (
-                <span className="font-bold text-[#D6000D]">
-                  Lewat batas {formatSecondsMMSS(Math.abs(currentRemaining))}
+                <span className="font-bold text-red-300">
+                  Lewat batas +{formatSecondsMMSS(Math.abs(currentRemaining))}
                 </span>
               ) : (
                 <span>
-                  Sisa jatah segmen: <strong>{formatSecondsMMSS(currentRemaining)}</strong>
+                  Sisa segmen:{" "}
+                  <strong className="font-mono text-white">
+                    {formatSecondsMMSS(currentRemaining)}
+                  </strong>
                 </span>
               )}
-              <span className="mx-2">&middot;</span>
+              <span className="mx-2.5 text-white/30">|</span>
               Total aktif:{" "}
-              <strong className="font-mono text-[#2B468B]">
+              <strong className="font-mono text-sky-300">
                 {formatSecondsMMSS(rawTotalActiveSeconds)}
               </strong>
             </p>

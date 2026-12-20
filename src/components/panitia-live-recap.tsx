@@ -623,78 +623,114 @@ export function PanitiaLiveRecap({
                                         Belum ada nilai juri yang masuk.
                                       </p>
                                     ) : (
-                                      <div className="overflow-x-auto rounded-lg border bg-white">
-                                        <Table>
-                                          <TableHeader>
-                                            <TableRow className="bg-[#F8FAFC]">
-                                              <TableHead className="text-xs">
-                                                Sub-Kriteria
-                                              </TableHead>
-                                              {row.judgeDetails.map((j) => (
-                                                <TableHead
-                                                  key={j.judgeName}
-                                                  className="text-right text-xs"
-                                                >
-                                                  {j.judgeName}
-                                                </TableHead>
-                                              ))}
-                                              <TableHead className="text-right text-xs font-bold">
-                                                Sum
-                                              </TableHead>
-                                            </TableRow>
-                                          </TableHeader>
-                                          <TableBody>
-                                            {sections.flatMap((sec) =>
-                                              sec.items.map((item) => {
-                                                const vals = row.judgeDetails
-                                                  .map((j) => j.scores[item.id])
-                                                  .filter(
-                                                    (v): v is number =>
-                                                      v !== undefined &&
-                                                      Number.isFinite(v)
-                                                  );
-                                                const sumVal =
-                                                  vals.length > 0
-                                                    ? vals.reduce(
-                                                        (a, b) => a + b,
-                                                        0
-                                                      )
-                                                    : null;
-                                                return (
-                                                  <TableRow key={item.id}>
-                                                    <TableCell className="text-xs">
-                                                      {item.label}{" "}
-                                                      <span className="text-[10px] text-muted-foreground">
-                                                        (
-                                                        {weightMode ===
-                                                        "PERCENTAGE"
-                                                          ? `${item.weight}%`
-                                                          : `×${item.weight}`}
-                                                        )
-                                                      </span>
-                                                    </TableCell>
-                                                    {row.judgeDetails.map(
-                                                      (j) => (
-                                                        <TableCell
-                                                          key={`${item.id}-${j.judgeName}`}
-                                                          className="text-right font-mono text-xs tabular-nums"
+                                      <div className="space-y-3">
+                                        {sections.map((sec) => {
+                                          // Only display judges who actually scored at least 1 item in this section
+                                          const secJudges =
+                                            row.judgeDetails.filter((j) =>
+                                              sec.items.some(
+                                                (item) =>
+                                                  j.scores[item.id] !==
+                                                    undefined &&
+                                                  Number.isFinite(
+                                                    j.scores[item.id]
+                                                  )
+                                              )
+                                            );
+                                          if (secJudges.length === 0) {
+                                            return null;
+                                          }
+
+                                          return (
+                                            <div
+                                              key={`exp-${row.participantId}-${sec.id}`}
+                                              className="overflow-hidden rounded-lg border bg-white"
+                                            >
+                                              <div className="border-b bg-[#EEF2FA]/60 px-3 py-1.5">
+                                                <p className="text-[11px] font-bold uppercase tracking-wider text-[#2B468B]">
+                                                  {sec.title}
+                                                </p>
+                                              </div>
+                                              <div className="overflow-x-auto">
+                                                <Table>
+                                                  <TableHeader>
+                                                    <TableRow className="bg-[#F8FAFC]">
+                                                      <TableHead className="text-xs">
+                                                        Sub-Kriteria
+                                                      </TableHead>
+                                                      {secJudges.map((j) => (
+                                                        <TableHead
+                                                          key={j.judgeName}
+                                                          className="text-right text-xs"
                                                         >
-                                                          {j.scores[item.id] ??
-                                                            "—"}
-                                                        </TableCell>
-                                                      )
-                                                    )}
-                                                    <TableCell className="text-right font-mono text-xs font-bold tabular-nums text-[#2B468B]">
-                                                      {sumVal !== null
-                                                        ? sumVal.toFixed(2)
-                                                        : "—"}
-                                                    </TableCell>
-                                                  </TableRow>
-                                                );
-                                              })
-                                            )}
-                                          </TableBody>
-                                        </Table>
+                                                          {j.judgeName}
+                                                        </TableHead>
+                                                      ))}
+                                                      <TableHead className="text-right text-xs font-bold">
+                                                        Sum
+                                                      </TableHead>
+                                                    </TableRow>
+                                                  </TableHeader>
+                                                  <TableBody>
+                                                    {sec.items.map((item) => {
+                                                      const vals = secJudges
+                                                        .map(
+                                                          (j) =>
+                                                            j.scores[item.id]
+                                                        )
+                                                        .filter(
+                                                          (v): v is number =>
+                                                            v !== undefined &&
+                                                            Number.isFinite(v)
+                                                        );
+                                                      const sumVal =
+                                                        vals.length > 0
+                                                          ? vals.reduce(
+                                                              (a, b) => a + b,
+                                                              0
+                                                            )
+                                                          : null;
+                                                      return (
+                                                        <TableRow key={item.id}>
+                                                          <TableCell className="text-xs">
+                                                            {item.label}{" "}
+                                                            <span className="text-[10px] text-muted-foreground">
+                                                              (
+                                                              {weightMode ===
+                                                              "PERCENTAGE"
+                                                                ? `${item.weight}%`
+                                                                : `×${item.weight}`}
+                                                              )
+                                                            </span>
+                                                          </TableCell>
+                                                          {secJudges.map(
+                                                            (j) => (
+                                                              <TableCell
+                                                                key={`${item.id}-${j.judgeName}`}
+                                                                className="text-right font-mono text-xs tabular-nums"
+                                                              >
+                                                                {j.scores[
+                                                                  item.id
+                                                                ] ?? "—"}
+                                                              </TableCell>
+                                                            )
+                                                          )}
+                                                          <TableCell className="text-right font-mono text-xs font-bold tabular-nums text-[#2B468B]">
+                                                            {sumVal !== null
+                                                              ? sumVal.toFixed(
+                                                                  2
+                                                                )
+                                                              : "—"}
+                                                          </TableCell>
+                                                        </TableRow>
+                                                      );
+                                                    })}
+                                                  </TableBody>
+                                                </Table>
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
                                       </div>
                                     )}
 

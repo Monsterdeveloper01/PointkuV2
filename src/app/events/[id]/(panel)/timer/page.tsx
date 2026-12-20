@@ -100,12 +100,6 @@ export default async function EventTimerPage({
           <h1 className="text-2xl font-bold tracking-tight text-[#2B2F36]">
             Timer Lapangan &amp; Penalti Otomatis
           </h1>
-          <Badge
-            variant="outline"
-            className="border-emerald-500/40 bg-emerald-50 text-emerald-700"
-          >
-            Termasuk Modul Inti
-          </Badge>
         </div>
         <p className="text-sm text-muted-foreground">
           Atur batas waktu &amp; aturan segmen per jenjang, jalankan stopwatch

@@ -508,129 +508,177 @@ export default async function PrivateRecapPage({
                 </p>
               ) : (
                 <>
-                  <div className="overflow-x-auto rounded-lg border">
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="bg-[#F8FAFC]">
-                          <TableHead>Kriteria / Sub-Kriteria</TableHead>
-                          {myJudgeEntries.map((entry, idx) => (
-                            <TableHead
-                              key={entry.judgeName}
-                              className="text-right"
-                            >
-                              {getDisplayJudgeLabel(idx, entry.judgeName)}
-                            </TableHead>
-                          ))}
-                          <TableHead className="text-right font-semibold">
-                            Rata-rata
-                          </TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {sections.length > 0 ? (
-                          sections.flatMap((section) => {
-                            const sectionRows = section.items.map((item) => {
-                              const vals = myJudgeEntries
-                                .map((e) => e.scores[item.id])
-                                .filter(
-                                  (v): v is number =>
-                                    v !== undefined && Number.isFinite(v)
-                                );
-                              const avg =
-                                vals.length > 0
-                                  ? vals.reduce((a, b) => a + b, 0) /
-                                    vals.length
-                                  : null;
+                  {sections.length > 0 ? (
+                    <div className="space-y-4">
+                      {sections.map((section) => {
+                        // Only include judges who actually scored at least 1 item in this section
+                        const sectionJudges = myJudgeEntries
+                          .map((entry, idx) => ({ entry, originalIdx: idx }))
+                          .filter(({ entry }) =>
+                            section.items.some(
+                              (item) =>
+                                entry.scores[item.id] !== undefined &&
+                                Number.isFinite(entry.scores[item.id])
+                            )
+                          );
 
-                              return (
-                                <TableRow key={item.id}>
-                                  <TableCell className="text-sm">
-                                    <span>{item.label}</span>
-                                    <span className="ml-1.5 text-xs text-muted-foreground">
-                                      (
-                                      {rubricConfig?.weightMode === "PERCENTAGE"
-                                        ? `${item.weight}%`
-                                        : `×${item.weight}`}
-                                      )
-                                    </span>
-                                  </TableCell>
-                                  {myJudgeEntries.map((entry) => {
-                                    const v = entry.scores[item.id];
-                                    return (
-                                      <TableCell
-                                        key={`${item.id}-${entry.judgeName}`}
-                                        className="text-right font-mono text-sm tabular-nums"
-                                      >
-                                        {v !== undefined ? v : "—"}
-                                      </TableCell>
-                                    );
-                                  })}
-                                  <TableCell className="text-right font-mono text-sm font-semibold tabular-nums">
-                                    {avg !== null ? avg.toFixed(2) : "—"}
-                                  </TableCell>
-                                </TableRow>
-                              );
-                            });
-
-                            // Subtotal per main section
-                            const secTotalByJudge = myJudgeEntries.map(
-                              (entry) => {
-                                let sum = 0;
-                                let any = false;
-                                for (const item of section.items) {
-                                  const v = entry.scores[item.id];
-                                  if (v !== undefined && Number.isFinite(v)) {
-                                    sum += v * (rubricConfig?.weightMode === "MULTIPLIER" ? item.weight : 1);
-                                    any = true;
-                                  }
-                                }
-                                return any ? sum : null;
+                        const secTotalByJudge = sectionJudges.map(
+                          ({ entry }) => {
+                            let sum = 0;
+                            let any = false;
+                            for (const item of section.items) {
+                              const v = entry.scores[item.id];
+                              if (v !== undefined && Number.isFinite(v)) {
+                                sum +=
+                                  v *
+                                  (rubricConfig?.weightMode === "MULTIPLIER"
+                                    ? item.weight
+                                    : 1);
+                                any = true;
                               }
-                            );
-                            const validSubtotals = secTotalByJudge.filter(
-                              (v): v is number => v !== null
-                            );
-                            const secAvg =
-                              validSubtotals.length > 0
-                                ? validSubtotals.reduce((a, b) => a + b, 0) /
-                                  validSubtotals.length
-                                : null;
+                            }
+                            return any ? sum : null;
+                          }
+                        );
+                        const validSubtotals = secTotalByJudge.filter(
+                          (v): v is number => v !== null
+                        );
+                        const secAvg =
+                          validSubtotals.length > 0
+                            ? validSubtotals.reduce((a, b) => a + b, 0) /
+                              validSubtotals.length
+                            : null;
 
-                            return [
-                              <TableRow
-                                key={`sec-${section.id}`}
-                                className="bg-[#EEF2FA]/50"
+                        return (
+                          <div
+                            key={`sec-box-${section.id}`}
+                            className="overflow-hidden rounded-lg border"
+                          >
+                            <div className="border-b bg-[#EEF2FA]/60 px-3.5 py-2">
+                              <p className="text-xs font-bold uppercase tracking-wider text-[#2B468B]">
+                                {section.title}
+                              </p>
+                            </div>
+
+                            {sectionJudges.length === 0 ? (
+                              <p className="px-3.5 py-4 text-xs text-muted-foreground">
+                                Belum ada nilai juri pada kriteria ini.
+                              </p>
+                            ) : (
+                              <div className="overflow-x-auto">
+                                <Table>
+                                  <TableHeader>
+                                    <TableRow className="bg-[#F8FAFC]">
+                                      <TableHead>Sub-Kriteria</TableHead>
+                                      {sectionJudges.map(
+                                        ({ entry, originalIdx }) => (
+                                          <TableHead
+                                            key={entry.judgeName}
+                                            className="text-right"
+                                          >
+                                            {getDisplayJudgeLabel(
+                                              originalIdx,
+                                              entry.judgeName
+                                            )}
+                                          </TableHead>
+                                        )
+                                      )}
+                                      <TableHead className="text-right font-semibold">
+                                        Rata-rata
+                                      </TableHead>
+                                    </TableRow>
+                                  </TableHeader>
+                                  <TableBody>
+                                    {section.items.map((item) => {
+                                      const vals = sectionJudges
+                                        .map(({ entry }) => entry.scores[item.id])
+                                        .filter(
+                                          (v): v is number =>
+                                            v !== undefined &&
+                                            Number.isFinite(v)
+                                        );
+                                      const avg =
+                                        vals.length > 0
+                                          ? vals.reduce((a, b) => a + b, 0) /
+                                            vals.length
+                                          : null;
+
+                                      return (
+                                        <TableRow key={item.id}>
+                                          <TableCell className="text-sm">
+                                            <span>{item.label}</span>
+                                            <span className="ml-1.5 text-xs text-muted-foreground">
+                                              (
+                                              {rubricConfig?.weightMode ===
+                                              "PERCENTAGE"
+                                                ? `${item.weight}%`
+                                                : `×${item.weight}`}
+                                              )
+                                            </span>
+                                          </TableCell>
+                                          {sectionJudges.map(({ entry }) => {
+                                            const v = entry.scores[item.id];
+                                            return (
+                                              <TableCell
+                                                key={`${item.id}-${entry.judgeName}`}
+                                                className="text-right font-mono text-sm tabular-nums"
+                                              >
+                                                {v !== undefined ? v : "—"}
+                                              </TableCell>
+                                            );
+                                          })}
+                                          <TableCell className="text-right font-mono text-sm font-semibold tabular-nums">
+                                            {avg !== null ? avg.toFixed(2) : "—"}
+                                          </TableCell>
+                                        </TableRow>
+                                      );
+                                    })}
+                                    <TableRow className="bg-[#F8FAFC] font-medium">
+                                      <TableCell className="text-xs text-muted-foreground">
+                                        Subtotal {section.title}
+                                      </TableCell>
+                                      {secTotalByJudge.map((sub, idx) => (
+                                        <TableCell
+                                          key={`sub-${section.id}-${idx}`}
+                                          className="text-right font-mono text-xs tabular-nums text-[#2B2F36]"
+                                        >
+                                          {sub !== null ? sub.toFixed(2) : "—"}
+                                        </TableCell>
+                                      ))}
+                                      <TableCell className="text-right font-mono text-xs font-bold tabular-nums text-[#2B468B]">
+                                        {secAvg !== null
+                                          ? secAvg.toFixed(2)
+                                          : "—"}
+                                      </TableCell>
+                                    </TableRow>
+                                  </TableBody>
+                                </Table>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto rounded-lg border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow className="bg-[#F8FAFC]">
+                            <TableHead>Kriteria</TableHead>
+                            {myJudgeEntries.map((entry, idx) => (
+                              <TableHead
+                                key={entry.judgeName}
+                                className="text-right"
                               >
-                                <TableCell
-                                  colSpan={myJudgeEntries.length + 2}
-                                  className="py-2 text-xs font-bold uppercase tracking-wider text-[#2B468B]"
-                                >
-                                  {section.title}
-                                </TableCell>
-                              </TableRow>,
-                              ...sectionRows,
-                              <TableRow
-                                key={`sub-${section.id}`}
-                                className="bg-[#F8FAFC] font-medium"
-                              >
-                                <TableCell className="text-xs text-muted-foreground">
-                                  Subtotal {section.title}
-                                </TableCell>
-                                {secTotalByJudge.map((sub, idx) => (
-                                  <TableCell
-                                    key={`sub-${section.id}-${idx}`}
-                                    className="text-right font-mono text-xs tabular-nums text-[#2B2F36]"
-                                  >
-                                    {sub !== null ? sub.toFixed(2) : "—"}
-                                  </TableCell>
-                                ))}
-                                <TableCell className="text-right font-mono text-xs font-bold tabular-nums text-[#2B468B]">
-                                  {secAvg !== null ? secAvg.toFixed(2) : "—"}
-                                </TableCell>
-                              </TableRow>,
-                            ];
-                          })
-                        ) : (
+                                {getDisplayJudgeLabel(idx, entry.judgeName)}
+                              </TableHead>
+                            ))}
+                            <TableHead className="text-right font-semibold">
+                              Rata-rata
+                            </TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
                           <TableRow>
                             <TableCell className="font-medium">
                               Total Skor Juri
@@ -649,10 +697,10 @@ export default async function PrivateRecapPage({
                                 : "—"}
                             </TableCell>
                           </TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                  </div>
+                        </TableBody>
+                      </Table>
+                    </div>
+                  )}
 
                   {/* Judge Evaluation Notes */}
                   {event.showJudgeNotesInRecap ? (
