@@ -1,10 +1,15 @@
 import {
   Award,
   ClipboardCheck,
+  FileText,
   GitFork,
   Layers,
+  LayoutGrid,
+  Megaphone,
+  Ticket,
   Timer,
   Trophy,
+  Tv,
   type LucideIcon,
 } from "lucide-react";
 
@@ -14,6 +19,11 @@ const ICON_MAP: Record<string, LucideIcon> = {
   trophy: Trophy,
   timer: Timer,
   award: Award,
+  ticket: Ticket,
+  "file-text": FileText,
+  megaphone: Megaphone,
+  tv: Tv,
+  "layout-grid": LayoutGrid,
 };
 
 export function ModuleIcon({

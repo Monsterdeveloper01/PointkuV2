@@ -144,6 +144,106 @@ const initialModules = [
     isActive: false,
     comingSoon: true,
   },
+  {
+    slug: "ticketing-qr",
+    name: "Tiket Suporter & QR Gate",
+    summary:
+      "Jual e-ticket suporter dengan QR Code unik dan scan check-in gerbang anti-tiket palsu.",
+    description:
+      "Atur jenis tiket (Suporter, Umum, VIP/Pembina) lengkap dengan kuota dan harga. Pembeli mendapat e-ticket ber-QR unik (bisa terhubung ke vote Best Supporter), dan panitia gerbang cukup membuka /gate dari HP untuk scan — otomatis menolak tiket yang sudah dipakai.",
+    features: [
+      "Manajemen jenis tiket (Suporter, Umum, VIP/Pembina), kuota & harga",
+      "E-ticket otomatis dengan QR Code unik (opsional vote Best Supporter)",
+      "Halaman /gate khusus HP panitia gerbang untuk scan cepat",
+      "Proteksi anti-tiket ganda: otomatis menolak QR yang sudah check-in",
+    ],
+    icon: "ticket",
+    color: "#DC2626",
+    useCase: "Lomba Paskibra/LKBB, turnamen futsal, basket, dan kompetisi dance",
+    price: 20000,
+    isActive: true,
+    comingSoon: true,
+  },
+  {
+    slug: "participant-report",
+    name: "Rapor Peserta & Kotak Protes",
+    summary:
+      "Rapor nilai resmi privat per tim (PDF) plus jendela klaim/protes digital yang tertib.",
+    description:
+      "Setiap peserta/tim mendapat PIN atau link privat untuk mengunduh Rapor Nilai Resmi miliknya sendiri (rincian per juri, catatan evaluasi, dan log penalti — tanpa bisa melihat data tim lain). Dilengkapi kotak protes digital berbatas waktu agar sekretariat bebas kerumunan.",
+    features: [
+      "Link/PIN privat khusus untuk masing-masing peserta atau tim",
+      "Rapor PDF siap unduh berisi rincian juri, evaluasi & log penalti",
+      "Jendela klaim/protes digital aktif 15–30 menit setelah pengumuman",
+      "Seluruh komplain tercatat rapi di dashboard panitia",
+    ],
+    icon: "file-text",
+    color: "#1D4ED8",
+    useCase: "Event bergengsi yang mengutamakan transparansi hasil penilaian",
+    price: 15000,
+    isActive: true,
+    comingSoon: true,
+  },
+  {
+    slug: "staging-dp",
+    name: "Manajemen DP & Panggilan Arena",
+    summary:
+      "Koordinasi real-time DP 1, DP 2, DP 3, MC, dan juri tanpa miss lewat HT.",
+    description:
+      "Pantau alur peserta secara real-time di HP panitia DP, MC, dan layar tunggu: Tampil di Arena → DP 1 (Siap Masuk) → DP 2 (Pemanasan) → DP 3 (Check-in). Saat ditekan 'Masuk Arena', nama & kode peserta otomatis naik paling atas di HP juri dan layar Timer.",
+    features: [
+      "Status antrean real-time: Check-in → Pemanasan → Siap Masuk → Arena",
+      "Sinkron langsung ke layar HP juri, MC, dan layar tunggu peserta",
+      "Peserta yang masuk arena otomatis muncul paling atas di form penilaian",
+      "Minimalkan keterlambatan jadwal tampil tanpa bergantung HT",
+    ],
+    icon: "megaphone",
+    color: "#D97706",
+    useCase: "Lomba Paskibra/LKBB, tari, pidato, dan lomba berbasis urutan tampil",
+    price: 10000,
+    isActive: true,
+    comingSoon: true,
+  },
+  {
+    slug: "sponsor-obs",
+    name: "Sponsor & OBS Stream Overlay",
+    summary:
+      "Slot logo sponsor otomatis & URL overlay transparan siap pakai di OBS / Live YouTube.",
+    description:
+      "Upload logo sponsor (Platinum, Gold, Silver) dan teks running ticker. Logo otomatis tampil bergantian di Live Leaderboard Proyektor, header E-Sertifikat, dan Rapor Peserta. Tersedia pula URL transparan khusus untuk OBS Studio / Live YouTube.",
+    features: [
+      "Upload logo sponsor bertingkat (Platinum, Gold, Silver) & running ticker",
+      "Tampil otomatis di Proyektor Leaderboard, E-Sertifikat & Rapor Peserta",
+      "URL overlay transparan khusus OBS Studio / Live YouTube",
+      "Lower-third peserta tampil & skor bracket live untuk siaran streaming",
+    ],
+    icon: "tv",
+    color: "#7C3AED",
+    useCase: "Panitia yang ingin menjual paket slot sponsor digital ke brand/partner",
+    price: 15000,
+    isActive: true,
+    comingSoon: true,
+  },
+  {
+    slug: "multi-arena",
+    name: "Multi-Arena / Multi-Lapangan",
+    summary:
+      "Kelola 2–4 lapangan atau panggung paralel yang tetap menyatu dalam satu klasemen.",
+    description:
+      "Bagi jadwal pertandingan atau penjurian berdasarkan Arena / Lapangan A, B, C. Masing-masing arena memiliki layar skor/proyektor dan wasit sendiri, namun seluruh hasil tetap tergabung rapi ke klasemen atau bagan utama.",
+    features: [
+      "Pembagian jadwal laga atau penjurian ke beberapa Arena / Lapangan",
+      "Layar skor & proyektor terpisah untuk setiap lapangan",
+      "Penugasan wasit/juri khusus per arena",
+      "Rekap hasil otomatis tergabung ke satu bagan atau klasemen utama",
+    ],
+    icon: "layout-grid",
+    color: "#0F766E",
+    useCase: "Turnamen futsal, basket, badminton & babak penyisihan skala besar",
+    price: 20000,
+    isActive: true,
+    comingSoon: true,
+  },
 ];
 
 async function main() {
