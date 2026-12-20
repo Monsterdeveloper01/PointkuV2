@@ -124,12 +124,20 @@ function parseCategoryConfig(raw: unknown): CategoryRubricConfig {
       }
     }
 
+    const judgeAggregation =
+      s.judgeAggregation === "AVG"
+        ? "AVG"
+        : s.judgeAggregation === "SUM"
+          ? "SUM"
+          : undefined;
+
     sections.push({
       id: sanitizeId(s.id, slugifyId(title, `section-${sIdx + 1}`)),
       title,
       ...(typeof s.description === "string" && s.description.trim()
         ? { description: s.description.trim() }
         : {}),
+      ...(judgeAggregation ? { judgeAggregation } : {}),
       items,
     });
   }
@@ -423,10 +431,18 @@ export function validateCategoryRubricConfig(
       }
     }
 
+    const judgeAggregation =
+      s.judgeAggregation === "AVG"
+        ? "AVG"
+        : s.judgeAggregation === "SUM"
+          ? "SUM"
+          : undefined;
+
     sections.push({
       id: sectionId,
       title,
       ...(secDesc ? { description: secDesc } : {}),
+      ...(judgeAggregation ? { judgeAggregation } : {}),
       items,
     });
   }

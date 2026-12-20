@@ -304,7 +304,8 @@ export default async function PanitiaLiveRecapPage({
     if (rubricConfig) {
       for (const sec of sections) {
         const filteredRubric = { ...rubricConfig, sections: [sec] };
-        const sumItemScores: Record<string, number> = {};
+        const useAvg = sec.judgeAggregation === "AVG";
+        const aggItemScores: Record<string, number> = {};
         const scoringJudges = new Set<string>();
 
         for (const item of sec.items) {
@@ -318,13 +319,15 @@ export default async function PanitiaLiveRecapPage({
               scoringJudges.add(entry.judgeName.toLowerCase());
             }
           }
-          if (count > 0) sumItemScores[item.id] = sum;
+          if (count > 0) {
+            aggItemScores[item.id] = useAvg ? sum / count : sum;
+          }
         }
 
         sectionSums[sec.id] =
           scoringJudges.size > 0
             ? {
-                sum: calculateCategoryRubricScore(filteredRubric, sumItemScores),
+                sum: calculateCategoryRubricScore(filteredRubric, aggItemScores),
                 judgeCount: scoringJudges.size,
               }
             : null;
@@ -467,6 +470,7 @@ export default async function PanitiaLiveRecapPage({
         sections={sections.map((s) => ({
           id: s.id,
           title: s.title,
+          judgeAggregation: s.judgeAggregation === "AVG" ? "AVG" : "SUM",
           items: s.items.map((it) => ({
             id: it.id,
             label: it.label,

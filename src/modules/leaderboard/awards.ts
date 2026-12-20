@@ -210,29 +210,32 @@ function computeCriteriaSumByParticipant(
     }
 
     const entries = Array.from(judgeMap.values());
-    const sumItemScores: Record<string, number> = {};
+    const aggItemScores: Record<string, number> = {};
     let anyItemScored = false;
 
-    for (const item of flatItems) {
-      let sum = 0;
-      let count = 0;
-      for (const entry of entries) {
-        const val = entry.itemScores[item.id];
-        if (val !== undefined && Number.isFinite(val)) {
-          sum += val;
-          count += 1;
+    for (const sec of filteredRubric.sections) {
+      const useAvg = sec.judgeAggregation === "AVG";
+      for (const item of sec.items) {
+        let sum = 0;
+        let count = 0;
+        for (const entry of entries) {
+          const val = entry.itemScores[item.id];
+          if (val !== undefined && Number.isFinite(val)) {
+            sum += val;
+            count += 1;
+          }
         }
-      }
-      if (count > 0) {
-        sumItemScores[item.id] = sum;
-        anyItemScored = true;
+        if (count > 0) {
+          aggItemScores[item.id] = useAvg ? sum / count : sum;
+          anyItemScored = true;
+        }
       }
     }
 
     result.set(
       p.id,
       anyItemScored
-        ? calculateCategoryRubricScore(filteredRubric, sumItemScores)
+        ? calculateCategoryRubricScore(filteredRubric, aggItemScores)
         : null
     );
   }

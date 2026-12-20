@@ -35,6 +35,7 @@ import {
 export interface LiveRecapSectionHeader {
   id: string;
   title: string;
+  judgeAggregation?: "SUM" | "AVG";
   items: {
     id: string;
     label: string;
@@ -489,7 +490,9 @@ export function PanitiaLiveRecap({
                               {sec.title}
                             </p>
                             <p className="text-[10px] font-normal text-muted-foreground">
-                              Sum juri
+                              {sec.judgeAggregation === "AVG"
+                                ? "Rata-rata juri"
+                                : "Sum juri"}
                             </p>
                           </div>
                         </TableHead>
@@ -667,7 +670,10 @@ export function PanitiaLiveRecap({
                                                         </TableHead>
                                                       ))}
                                                       <TableHead className="text-right text-xs font-bold">
-                                                        Sum
+                                                        {sec.judgeAggregation ===
+                                                        "AVG"
+                                                          ? "Rata-rata"
+                                                          : "Sum"}
                                                       </TableHead>
                                                     </TableRow>
                                                   </TableHeader>
@@ -685,10 +691,16 @@ export function PanitiaLiveRecap({
                                                         );
                                                       const sumVal =
                                                         vals.length > 0
-                                                          ? vals.reduce(
-                                                              (a, b) => a + b,
-                                                              0
-                                                            )
+                                                          ? sec.judgeAggregation ===
+                                                            "AVG"
+                                                            ? vals.reduce(
+                                                                (a, b) => a + b,
+                                                                0
+                                                              ) / vals.length
+                                                            : vals.reduce(
+                                                                (a, b) => a + b,
+                                                                0
+                                                              )
                                                           : null;
                                                       return (
                                                         <TableRow key={item.id}>

@@ -64,6 +64,7 @@ interface EditableSection {
   id: string;
   title: string;
   description: string;
+  judgeAggregation: "SUM" | "AVG";
   items: EditableSubCriterion[];
 }
 
@@ -97,6 +98,7 @@ function createEmptySection(): EditableSection {
     id: makeUid("sec"),
     title: "",
     description: "",
+    judgeAggregation: "SUM",
     items: [createEmptyItem()],
   };
 }
@@ -118,6 +120,7 @@ function configToEditable(config: CategoryRubricConfig | undefined): {
       id: sec.id,
       title: sec.title,
       description: sec.description ?? "",
+      judgeAggregation: sec.judgeAggregation === "AVG" ? "AVG" : "SUM",
       items: sec.items.map((item) => ({
         id: item.id,
         label: item.label,
@@ -252,6 +255,7 @@ function buildRubricPayload(
       id: sec.id,
       title: sec.title,
       description: sec.description,
+      judgeAggregation: sec.judgeAggregation,
       items: sec.items.map((item) =>
         item.scoringType === "TIERED"
           ? {
@@ -445,6 +449,7 @@ export function RubricEditor({
           id: sec.id,
           title: sec.title,
           description: sec.description,
+          judgeAggregation: sec.judgeAggregation,
           items: sec.items.map(serializeEditableItem),
         })),
       };
@@ -586,6 +591,7 @@ export function RubricEditor({
           id: makeUid("sec"),
           title: "",
           description: "",
+          judgeAggregation: "SUM",
           items: [createItemFromTemplate(template)],
         },
       ];
@@ -959,6 +965,41 @@ export function RubricEditor({
                     }
                     disabled={isPending}
                   />
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      Perhitungan Multi-Juri:
+                    </span>
+                    <div className="inline-flex rounded-md border bg-white p-0.5">
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() =>
+                          updateSection(secIdx, { judgeAggregation: "SUM" })
+                        }
+                        className={
+                          section.judgeAggregation === "SUM"
+                            ? "rounded px-2.5 py-1 text-xs font-semibold bg-[#2B468B] text-white"
+                            : "rounded px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                        }
+                      >
+                        Jumlah (SUM)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() =>
+                          updateSection(secIdx, { judgeAggregation: "AVG" })
+                        }
+                        className={
+                          section.judgeAggregation === "AVG"
+                            ? "rounded px-2.5 py-1 text-xs font-semibold bg-[#2B468B] text-white"
+                            : "rounded px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                        }
+                      >
+                        Rata-rata (AVG)
+                      </button>
+                    </div>
+                  </div>
                 </div>
                 <Button
                   type="button"

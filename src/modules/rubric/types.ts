@@ -2,6 +2,8 @@ export type RubricScoringType = "RANGE" | "TIERED";
 
 export type WeightMode = "MULTIPLIER" | "PERCENTAGE";
 
+export type JudgeAggregationMode = "SUM" | "AVG";
+
 export interface RubricTierGroup {
   id: string;
   label: string;
@@ -23,6 +25,7 @@ export interface RubricSection {
   id: string;
   title: string;
   description?: string;
+  judgeAggregation?: JudgeAggregationMode;
   items: RubricSubCriterion[];
 }
 
