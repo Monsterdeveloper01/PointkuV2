@@ -67,8 +67,8 @@ const SOFTWARE_JSON_LD = {
   offers: [
     {
       "@type": "Offer",
-      name: "Modul Rubrik & Bobot (termasuk Penalti, Juara & Berita Acara Core)",
-      price: "50000",
+      name: "Modul Inti Penjurian (termasuk Penalti, Juara & Berita Acara Core)",
+      price: "35000",
       priceCurrency: "IDR",
     },
     {
@@ -103,7 +103,7 @@ const FALLBACK_MODULES: CatalogModule[] = [
   {
     id: "rubric",
     slug: "rubric",
-    name: "Rubrik & Bobot",
+    name: "Modul Inti Penjurian",
     summary:
       "Penilaian bertingkat per jenjang dengan dukungan skala angka dan predikat tombol.",
     description:
@@ -116,7 +116,7 @@ const FALLBACK_MODULES: CatalogModule[] = [
     icon: "clipboard-check",
     color: "#2B468B",
     useCase: "Paskibra/LKBB, Karya Tulis Ilmiah, Debat, Tari",
-    price: 50000,
+    price: 35000,
     comingSoon: false,
   },
   {
@@ -231,7 +231,7 @@ export default async function HomePage() {
                 className="gap-2 bg-primary px-6 text-primary-foreground shadow-sm transition-transform duration-150 hover:bg-primary/90 active:scale-[0.97]"
               >
                 <Link href="/register">
-                  Buat Event · Mulai Rp50.000
+                  Buat Event · Mulai Rp35.000
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>

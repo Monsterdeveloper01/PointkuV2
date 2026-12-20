@@ -244,7 +244,7 @@ export function JudgeScoringPanel({
       {!rubricEnabled ? (
         <Card>
           <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            Modul Rubrik &amp; Bobot tidak aktif pada event ini. Hubungi panitia.
+            Modul Inti Penjurian tidak aktif pada event ini. Hubungi panitia.
           </CardContent>
         </Card>
       ) : allowedCategories.length === 0 ? (

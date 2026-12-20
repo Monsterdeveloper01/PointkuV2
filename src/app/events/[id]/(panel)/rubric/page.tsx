@@ -67,7 +67,7 @@ export default async function EventRubricPage({
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-[#2B2F36]">
-          Rubrik &amp; Bobot per Jenjang
+          Modul Inti Penjurian per Jenjang
         </h1>
         <p className="text-sm text-muted-foreground">
           Atur Kriteria Utama dan Sub-Kriteria penilaian dengan mode Pengali
@@ -78,9 +78,9 @@ export default async function EventRubricPage({
       {!rubricEventModule ? (
         <Card>
           <CardHeader>
-            <CardTitle>Modul Rubrik &amp; Bobot tidak aktif</CardTitle>
+            <CardTitle>Modul Inti Penjurian tidak aktif</CardTitle>
             <CardDescription>
-              Event ini tidak mengaktifkan modul penilaian Rubrik &amp; Bobot.
+              Event ini tidak mengaktifkan Modul Inti Penjurian.
             </CardDescription>
           </CardHeader>
           <CardContent>

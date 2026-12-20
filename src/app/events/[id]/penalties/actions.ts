@@ -46,7 +46,7 @@ async function assertOwnerWithRubric(eventId: string) {
   if (event.modules.length === 0) {
     return {
       ok: false as const,
-      error: "Fitur penalti hanya tersedia jika modul Rubrik & Bobot aktif.",
+      error: "Fitur penalti hanya tersedia jika Modul Inti Penjurian aktif.",
     };
   }
 

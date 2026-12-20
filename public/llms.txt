@@ -6,11 +6,11 @@ Website resmi: https://pointku.my.id
 
 ## Ringkasan Produk
 
-Pointku membantu panitia mempercepat seluruh alur operasional lomba tanpa spreadsheet manual dan tanpa langganan bulanan. Panitia membuat akun gratis, lalu hanya membayar modul sesuai kebutuhan tiap event (mulai dari Rp50.000 per event).
+Pointku membantu panitia mempercepat seluruh alur operasional lomba tanpa spreadsheet manual dan tanpa langganan bulanan. Panitia membuat akun gratis, lalu hanya membayar modul sesuai kebutuhan tiap event (mulai dari Rp35.000 per event).
 
 ## Modul & Harga
 
-- **Rubrik & Bobot (Wajib — Rp50.000 / event):** Kriteria Utama & Sub-Kriteria bertingkat per jenjang (SD/SMP/SMA/SMK/Umum), mode Pengali Nilai atau Bobot Persen (100%), input Range & Predikat (Tiered), auto-save otomatis, dan duplikasi rubrik sekali klik lintas jenjang.
+- **Modul Inti Penjurian (Wajib — Rp35.000 / event):** Kriteria Utama & Sub-Kriteria bertingkat per jenjang (SD/SMP/SMA/SMK/Umum), mode Pengali Nilai atau Bobot Persen (100%), input Range & Predikat (Tiered), auto-save otomatis, dan duplikasi rubrik sekali klik lintas jenjang.
 - **Live Leaderboard & Mode Proyektor (Add-on — Rp5.000 / event):** Papan peringkat publik terpisah per jenjang, auto-refresh tiap 12 detik, kontrol buka/tutup & jadwal tayang oleh panitia, serta tampilan Mode Proyektor 16:9 kontras tinggi.
 - **Bagan & Bracket Turnamen (Add-on — Rp10.000 / event):** Sistem gugur otomatis atau Drag & Drop, skala 4/8/16/32 slot dengan BYE otomatis, input skor langsung oleh panitia atau Wasit Bracket, pemenang otomatis melaju ke babak berikutnya.
 - **Fitur Core Bawaan Gratis (Termasuk di setiap event):**

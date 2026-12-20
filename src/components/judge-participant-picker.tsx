@@ -166,7 +166,7 @@ export function JudgeParticipantPicker({
       {!rubricEnabled ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            Modul Rubrik &amp; Bobot belum aktif pada event ini. Silakan hubungi
+            Modul Inti Penjurian belum aktif pada event ini. Silakan hubungi
             panitia.
           </CardContent>
         </Card>

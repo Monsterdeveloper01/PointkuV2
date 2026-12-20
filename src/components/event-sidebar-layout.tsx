@@ -117,7 +117,7 @@ export function EventSidebarShell({
       ...(sidebar.hasRubric
         ? [
             {
-              label: "Rubrik & Bobot",
+              label: "Modul Inti Penjurian",
               href: `${basePath}/rubric`,
               icon: ClipboardCheck,
               hint: "Kriteria & pengali",

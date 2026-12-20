@@ -320,7 +320,7 @@ export default async function EventOverviewPage({
                   {configuredCategories}/{event._count.categories} jenjang diatur
                 </Badge>
               </div>
-              <CardTitle className="text-base">Rubrik &amp; Bobot</CardTitle>
+              <CardTitle className="text-base">Modul Inti Penjurian</CardTitle>
               <CardDescription>
                 Susun Kriteria Utama dan Sub-Kriteria per jenjang dengan tipe
                 Range atau Tiered.
@@ -329,7 +329,7 @@ export default async function EventOverviewPage({
             <CardContent className="pt-0">
               <Button asChild size="sm" className="w-full gap-1.5">
                 <Link href={`/events/${event.id}/rubric`}>
-                  Atur Rubrik &amp; Bobot
+                  Atur Modul Inti Penjurian
                   <ArrowRight className="size-3.5" />
                 </Link>
               </Button>

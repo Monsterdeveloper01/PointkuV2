@@ -36,10 +36,10 @@ export const DEFAULT_EVENT_RUBRIC_CONFIG: EventRubricConfig = {
 
 export const rubricModule: PointkuModuleDefinition<EventRubricConfig> = {
   slug: "rubric",
-  name: "Rubrik & Bobot",
+  name: "Modul Inti Penjurian",
   description:
     "Modul penilaian bertingkat (Kriteria Utama & Sub-Kriteria) per jenjang dengan dukungan skala Range dan predikat Tiered.",
-  defaultPrice: 50000,
+  defaultPrice: 35000,
   category: "scoring",
   defaultConfig: DEFAULT_EVENT_RUBRIC_CONFIG,
 };

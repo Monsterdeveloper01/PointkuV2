@@ -74,7 +74,7 @@ export default async function EventPenaltiesPage({
           <CardContent className="space-y-3 py-10 text-center text-sm text-muted-foreground">
             <p>
               Fitur Pengurangan Nilai (Penalti) adalah bawaan modul{" "}
-              <strong>Rubrik &amp; Bobot</strong>.
+              <strong>Modul Inti Penjurian</strong>.
             </p>
             <Button asChild size="sm">
               <Link href={`/events/${event.id}/modules/add`}>

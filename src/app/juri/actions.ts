@@ -168,7 +168,7 @@ export async function submitJudgeScoreAction(input: {
     if (!rubricModule) {
       return {
         ok: false,
-        error: "Modul Rubrik & Bobot tidak aktif pada event ini.",
+        error: "Modul Inti Penjurian tidak aktif pada event ini.",
       };
     }
 
@@ -465,7 +465,7 @@ export async function submitJudgePenaltyAction(input: {
     if (!rubricModule) {
       return {
         ok: false,
-        error: "Fitur penalti hanya tersedia jika modul Rubrik & Bobot aktif.",
+        error: "Fitur penalti hanya tersedia jika Modul Inti Penjurian aktif.",
       };
     }
 

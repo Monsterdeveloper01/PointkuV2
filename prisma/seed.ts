@@ -27,22 +27,23 @@ const prisma = new PrismaClient({ adapter });
 const initialModules = [
   {
     slug: "rubric",
-    name: "Rubrik & Bobot",
+    name: "Modul Inti Penjurian",
     summary:
-      "Penilaian bertingkat per jenjang dengan dukungan skala angka dan predikat tombol.",
+      "Paket wajib lengkap: rubrik bertingkat, penalti, juara kustom, monitor live, Berita Acara A4 & link rekap privat.",
     description:
-      "Atur Kriteria Utama (Section) dan Sub-Kriteria berbeda untuk setiap jenjang (SD, SMP, SMA/SMK, Umum). Setiap sub-kriteria bisa menggunakan pengali nilai atau bobot persen yang dihitung otomatis oleh sistem.",
+      "Modul inti yang sudah mencakup seluruh kebutuhan penjurian lomba modern dalam satu harga (Rp35.000/event): susun Kriteria Utama & Sub-Kriteria per jenjang, tugaskan juri per kriteria dengan mode Nomor Urut, catat penalti terpisah, racik kategori juara otomatis, pantau nilai live, cetak Berita Acara A4/Excel, serta bagikan Link Rekap Privat ke tiap sekolah.",
     features: [
-      "Rubrik terpisah per jenjang / divisi dengan fitur salin cepat antar jenjang",
-      "Mode perhitungan Pengali Nilai (Multiplier) atau Bobot Persen (wajib 100%)",
-      "Tipe nilai RANGE (min–max dengan slider) & TIERED (tombol predikat ramah jempol)",
-      "Kalkulasi otomatis skor total juri di sisi server agar bebas salah hitung",
-      "Sudah termasuk Export Berita Acara (PDF) & Rekap CSV Excel gratis",
+      "Rubrik bertingkat per jenjang (Pengali Nilai / Bobot Persen 100%, Range & Predikat Tiered, auto-save & duplikasi lintas jenjang)",
+      "Master Juri & penugasan spesifik per Kriteria Utama + mode Nomor Urut (blind judging)",
+      "Pengurangan Nilai (Penalti) terpisah — bisa dicatat panitia maupun langsung di halaman nilai juri",
+      "Custom Kategori Juara & Peringkat otomatis (Nilai Akhir, Nilai Murni, atau Sum Kriteria Khusus)",
+      "Monitor Nilai Live & Prediksi Juara khusus panitia dengan auto-refresh 10 detik",
+      "Berita Acara resmi A4, Export Excel (.xlsx), dan Link Rekap Privat per sekolah (/rekap/[token]) gratis",
     ],
     icon: "clipboard-check",
     color: "#2B468B",
     useCase: "Lomba Paskibra/LKBB, Karya Tulis Ilmiah, Debat, Tari & Paduan Suara",
-    price: 50000,
+    price: 35000,
     isActive: true,
     comingSoon: false,
   },

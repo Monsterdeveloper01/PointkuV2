@@ -56,7 +56,7 @@ async function assertOwnedEventAndRubric(eventId: string) {
   if (!eventModule) {
     return {
       ok: false as const,
-      error: "Modul Rubrik & Bobot tidak aktif pada event ini.",
+      error: "Modul Inti Penjurian tidak aktif pada event ini.",
     };
   }
 

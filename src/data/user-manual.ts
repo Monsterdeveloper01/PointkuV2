@@ -23,7 +23,7 @@ export const USER_MANUAL_SECTIONS: ManualSection[] = [
       {
         heading: "Daftar Akun & Pilih Modul (/register)",
         detail:
-          "Pada langkah pertama, pilih modul yang dibutuhkan (Rubrik & Bobot wajib termasuk, ditambah opsional Live Leaderboard atau Bagan & Bracket). Klik tombol Selengkapnya untuk melihat detail tiap modul. Lanjutkan mengisi data akun panitia.",
+          "Pada langkah pertama, pilih modul yang dibutuhkan (Modul Inti Penjurian wajib termasuk, ditambah opsional Live Leaderboard, Bagan & Bracket, atau E-Sertifikat). Klik tombol Selengkapnya untuk melihat detail tiap modul. Lanjutkan mengisi data akun panitia.",
       },
       {
         heading: "Isi Detail Event (/events/new)",
@@ -73,15 +73,15 @@ export const USER_MANUAL_SECTIONS: ManualSection[] = [
   {
     id: "rubrik",
     category: "Modul Aktif",
-    title: "3. Modul Rubrik & Bobot",
+    title: "3. Modul Inti Penjurian (Rubrik & Bobot)",
     badge: "Wajib",
     summary:
-      "Susun penilaian bertingkat (Kriteria Utama → Sub-Kriteria) yang berbeda untuk setiap jenjang, lengkap dengan duplikasi sekali klik.",
+      "Paket wajib penjurian lengkap: rubrik bertingkat per jenjang (duplikasi sekali klik & auto-save), penalti terpisah, juara kustom, monitor live, Berita Acara A4, dan link rekap privat.",
     steps: [
       {
         heading: "Pilih Jenjang & Mode Perhitungan",
         detail:
-          "Buka menu Rubrik & Bobot lalu pilih jenjang di bagian atas. Gunakan 'Pengali Nilai' (misal untuk LKBB/Paskibra: skor × pengali) atau 'Bobot Persen (100%)' (total semua sub-kriteria wajib tepat 100%).",
+          "Buka menu Modul Inti Penjurian lalu pilih jenjang di bagian atas. Gunakan 'Pengali Nilai' (misal untuk LKBB/Paskibra: skor × pengali) atau 'Bobot Persen (100%)' (total semua sub-kriteria wajib tepat 100%).",
       },
       {
         heading: "Susun Kriteria Utama & Sub-Kriteria",
