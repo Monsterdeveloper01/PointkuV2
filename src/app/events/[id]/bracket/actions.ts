@@ -18,12 +18,13 @@ import {
   generateSingleEliminationMatches,
   validateBracketSlots,
 } from "@/modules/bracket/generate";
+import { normalizeTournamentFormat } from "@/modules/bracket/group-stage";
 import {
   completeMatchAndAdvance,
   parseMatchScore,
   saveLiveMatchScore,
 } from "@/modules/bracket/match-update";
-import type { BracketSeedMode } from "@/modules/bracket/types";
+import type { BracketSeedMode, GeneratedMatchNode } from "@/modules/bracket/types";
 
 async function assertOwnedBracketEvent(eventId: string) {
   const user = await getCurrentUser();
@@ -74,6 +75,80 @@ function revalidateBracketPaths(eventId: string) {
   revalidatePath("/juri");
 }
 
+async function assertKnockoutBracketCategory(
+  eventId: string,
+  categoryId: string
+): Promise<ActionResult> {
+  const category = await prisma.category.findFirst({
+    where: { id: categoryId, eventId },
+    select: { id: true, format: true, tournamentFormat: true },
+  });
+  if (!category) {
+    return { ok: false, error: "Jenjang tidak ditemukan pada event ini." };
+  }
+  if (category.format !== "BRACKET") {
+    return {
+      ok: false,
+      error: "Jenjang ini tidak menggunakan format Bagan / Turnamen.",
+    };
+  }
+  if (normalizeTournamentFormat(category.tournamentFormat) === "ROUND_ROBIN") {
+    return {
+      ok: false,
+      error: "Jenjang ini memakai format Liga / Round-Robin (bukan bagan gugur).",
+    };
+  }
+  return { ok: true };
+}
+
+async function replaceKnockoutMatches(
+  eventId: string,
+  categoryId: string,
+  generated: GeneratedMatchNode[]
+) {
+  await prisma.$transaction(async (tx) => {
+    // Remove only KNOCKOUT matches so GROUP stage matches are never touched
+    await tx.match.deleteMany({
+      where: { eventId, categoryId, stage: "KNOCKOUT" },
+    });
+
+    const tempToDbId = new Map<string, string>();
+    // Create matches from final round backwards so nextMatchId is known immediately
+    const maxRound = Math.max(...generated.map((m) => m.round));
+
+    for (let round = maxRound; round >= 1; round--) {
+      const nodes = generated
+        .filter((m) => m.round === round)
+        .sort((a, b) => a.matchOrder - b.matchOrder);
+
+      for (const node of nodes) {
+        const nextMatchId = node.nextTempId
+          ? (tempToDbId.get(node.nextTempId) ?? null)
+          : null;
+
+        const created = await tx.match.create({
+          data: {
+            eventId,
+            categoryId,
+            stage: "KNOCKOUT",
+            round: node.round,
+            matchOrder: node.matchOrder,
+            participantAId: node.participantAId,
+            participantBId: node.participantBId,
+            winnerId: node.winnerId,
+            nextMatchId,
+            nextSlot: node.nextSlot,
+            status: node.status,
+          },
+          select: { id: true },
+        });
+
+        tempToDbId.set(node.tempId, created.id);
+      }
+    }
+  });
+}
+
 export async function generateBracketAction(
   eventId: string,
   categoryId: string,
@@ -93,13 +168,11 @@ export async function generateBracketAction(
     const authCheck = await assertOwnedBracketEvent(cleanEventId);
     if (!authCheck.ok) return authCheck;
 
-    const category = await prisma.category.findFirst({
-      where: { id: cleanCategoryId, eventId: cleanEventId },
-      select: { id: true },
-    });
-    if (!category) {
-      return { ok: false, error: "Jenjang tidak ditemukan pada event ini." };
-    }
+    const categoryCheck = await assertKnockoutBracketCategory(
+      cleanEventId,
+      cleanCategoryId
+    );
+    if (!categoryCheck.ok) return categoryCheck;
 
     const participants = await prisma.participant.findMany({
       where: { eventId: cleanEventId, categoryId: cleanCategoryId },
@@ -136,46 +209,7 @@ export async function generateBracketAction(
       seedMode === "RANDOM" ? "RANDOM" : "SEEDED"
     );
 
-    await prisma.$transaction(async (tx) => {
-      // Remove existing matches for this category before inserting fresh bracket
-      await tx.match.deleteMany({
-        where: { eventId: cleanEventId, categoryId: cleanCategoryId },
-      });
-
-      const tempToDbId = new Map<string, string>();
-
-      // Create matches from final round backwards so nextMatchId is known immediately
-      const maxRound = Math.max(...generated.map((m) => m.round));
-      for (let round = maxRound; round >= 1; round--) {
-        const nodes = generated
-          .filter((m) => m.round === round)
-          .sort((a, b) => a.matchOrder - b.matchOrder);
-
-        for (const node of nodes) {
-          const nextMatchId = node.nextTempId
-            ? (tempToDbId.get(node.nextTempId) ?? null)
-            : null;
-
-          const created = await tx.match.create({
-            data: {
-              eventId: cleanEventId,
-              categoryId: cleanCategoryId,
-              round: node.round,
-              matchOrder: node.matchOrder,
-              participantAId: node.participantAId,
-              participantBId: node.participantBId,
-              winnerId: node.winnerId,
-              nextMatchId,
-              nextSlot: node.nextSlot,
-              status: node.status,
-            },
-            select: { id: true },
-          });
-
-          tempToDbId.set(node.tempId, created.id);
-        }
-      }
-    });
+    await replaceKnockoutMatches(cleanEventId, cleanCategoryId, generated);
 
     revalidateBracketPaths(cleanEventId);
     return { ok: true, matchCount: generated.length };
@@ -199,8 +233,18 @@ export async function resetBracketAction(
     const authCheck = await assertOwnedBracketEvent(cleanEventId);
     if (!authCheck.ok) return authCheck;
 
+    const categoryCheck = await assertKnockoutBracketCategory(
+      cleanEventId,
+      cleanCategoryId
+    );
+    if (!categoryCheck.ok) return categoryCheck;
+
     await prisma.match.deleteMany({
-      where: { eventId: cleanEventId, categoryId: cleanCategoryId },
+      where: {
+        eventId: cleanEventId,
+        categoryId: cleanCategoryId,
+        stage: "KNOCKOUT",
+      },
     });
 
     revalidateBracketPaths(cleanEventId);
@@ -226,13 +270,11 @@ export async function generateCustomSlotsBracketAction(
     const authCheck = await assertOwnedBracketEvent(cleanEventId);
     if (!authCheck.ok) return authCheck;
 
-    const category = await prisma.category.findFirst({
-      where: { id: cleanCategoryId, eventId: cleanEventId },
-      select: { id: true },
-    });
-    if (!category) {
-      return { ok: false, error: "Jenjang tidak ditemukan pada event ini." };
-    }
+    const categoryCheck = await assertKnockoutBracketCategory(
+      cleanEventId,
+      cleanCategoryId
+    );
+    if (!categoryCheck.ok) return categoryCheck;
 
     const participants = await prisma.participant.findMany({
       where: { eventId: cleanEventId, categoryId: cleanCategoryId },
@@ -261,44 +303,7 @@ export async function generateCustomSlotsBracketAction(
       validIds
     );
 
-    await prisma.$transaction(async (tx) => {
-      await tx.match.deleteMany({
-        where: { eventId: cleanEventId, categoryId: cleanCategoryId },
-      });
-
-      const tempToDbId = new Map<string, string>();
-      const maxRound = Math.max(...generated.map((m) => m.round));
-
-      for (let round = maxRound; round >= 1; round--) {
-        const nodes = generated
-          .filter((m) => m.round === round)
-          .sort((a, b) => a.matchOrder - b.matchOrder);
-
-        for (const node of nodes) {
-          const nextMatchId = node.nextTempId
-            ? (tempToDbId.get(node.nextTempId) ?? null)
-            : null;
-
-          const created = await tx.match.create({
-            data: {
-              eventId: cleanEventId,
-              categoryId: cleanCategoryId,
-              round: node.round,
-              matchOrder: node.matchOrder,
-              participantAId: node.participantAId,
-              participantBId: node.participantBId,
-              winnerId: node.winnerId,
-              nextMatchId,
-              nextSlot: node.nextSlot,
-              status: node.status,
-            },
-            select: { id: true },
-          });
-
-          tempToDbId.set(node.tempId, created.id);
-        }
-      }
-    });
+    await replaceKnockoutMatches(cleanEventId, cleanCategoryId, generated);
 
     revalidateBracketPaths(cleanEventId);
     return { ok: true, matchCount: generated.length, byeCount: check.byeCount };

@@ -13,6 +13,7 @@ import { generateRecapToken } from "@/core/participants/recap-token";
 import { isEventPaymentUnlocked } from "@/core/payments/guard";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { normalizeTournamentFormat } from "@/modules/bracket/group-stage";
 import { buildLeaderboardConfig } from "@/modules/leaderboard/visibility";
 import { parseEventRubricConfig } from "@/modules/rubric/validation";
 import type { ActionResult } from "../actions";
@@ -49,7 +50,7 @@ function revalidateEventPaths(eventId: string) {
 
 export async function addCategoryAction(
   eventId: string,
-  input: { name: string; format?: string }
+  input: { name: string; format?: string; tournamentFormat?: string }
 ): Promise<ActionResult<{ categoryId: string }>> {
   const cleanEventId = eventId.trim();
   if (!cleanEventId) {
@@ -62,6 +63,10 @@ export async function addCategoryAction(
   }
 
   const format = input.format === "BRACKET" ? "BRACKET" : "RUBRIC";
+  const tournamentFormat =
+    format === "BRACKET"
+      ? normalizeTournamentFormat(input.tournamentFormat)
+      : "KNOCKOUT";
 
   try {
     if (!(await assertEventOwner(cleanEventId))) {
@@ -73,6 +78,7 @@ export async function addCategoryAction(
         eventId: cleanEventId,
         name: validated.data.name,
         format,
+        tournamentFormat,
       },
       select: { id: true },
     });
@@ -97,7 +103,8 @@ export async function addCategoryAction(
 export async function updateCategoryFormatAction(
   eventId: string,
   categoryId: string,
-  format: string
+  format: string,
+  tournamentFormat?: string
 ): Promise<ActionResult> {
   const cleanEventId = eventId.trim();
   const cleanCategoryId = categoryId.trim();
@@ -107,6 +114,13 @@ export async function updateCategoryFormatAction(
     return { ok: false, error: "Parameter jenjang tidak valid." };
   }
 
+  const data: { format: string; tournamentFormat?: string } = {
+    format: cleanFormat,
+  };
+  if (cleanFormat === "BRACKET" && tournamentFormat !== undefined) {
+    data.tournamentFormat = normalizeTournamentFormat(tournamentFormat);
+  }
+
   try {
     if (!(await assertEventOwner(cleanEventId))) {
       return { ok: false, error: "Akses ditolak atau event tidak ditemukan." };
@@ -114,7 +128,7 @@ export async function updateCategoryFormatAction(
 
     const updated = await prisma.category.updateMany({
       where: { id: cleanCategoryId, eventId: cleanEventId },
-      data: { format: cleanFormat },
+      data,
     });
 
     if (updated.count === 0) {
@@ -132,7 +146,7 @@ export async function updateCategoryFormatAction(
 export async function updateCategoryAction(
   eventId: string,
   categoryId: string,
-  input: { name: string; format?: string }
+  input: { name: string; format?: string; tournamentFormat?: string }
 ): Promise<ActionResult> {
   const cleanEventId = eventId.trim();
   const cleanCategoryId = categoryId.trim();
@@ -144,6 +158,13 @@ export async function updateCategoryAction(
   if (!validated.ok) return validated;
 
   const format = input.format === "BRACKET" ? "BRACKET" : "RUBRIC";
+  const data: { name: string; format: string; tournamentFormat?: string } = {
+    name: validated.data.name,
+    format,
+  };
+  if (format === "BRACKET" && input.tournamentFormat !== undefined) {
+    data.tournamentFormat = normalizeTournamentFormat(input.tournamentFormat);
+  }
 
   try {
     if (!(await assertEventOwner(cleanEventId))) {
@@ -160,10 +181,7 @@ export async function updateCategoryAction(
 
     await prisma.category.update({
       where: { id: cleanCategoryId },
-      data: {
-        name: validated.data.name,
-        format,
-      },
+      data,
     });
 
     revalidateEventPaths(cleanEventId);

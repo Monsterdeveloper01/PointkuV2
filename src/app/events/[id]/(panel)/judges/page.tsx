@@ -30,7 +30,7 @@ export default async function EventJudgesPage({
       },
       categories: {
         orderBy: { createdAt: "asc" },
-        select: { id: true, name: true },
+        select: { id: true, name: true, format: true },
       },
       judges: {
         orderBy: { createdAt: "asc" },
@@ -50,9 +50,13 @@ export default async function EventJudgesPage({
     ? parseEventRubricConfig(rubricModule.config)
     : null;
 
+  const rubricCategoryIds = new Set(
+    event.categories.filter((c) => c.format !== "BRACKET").map((c) => c.id)
+  );
   const rubricSectionsByCategory: Record<string, SimpleSectionOption[]> = {};
   if (rubricConfig) {
     for (const [catId, cfg] of Object.entries(rubricConfig.byCategory)) {
+      if (!rubricCategoryIds.has(catId)) continue;
       rubricSectionsByCategory[catId] = cfg.sections.map((s) => ({
         id: s.id,
         title: s.title,

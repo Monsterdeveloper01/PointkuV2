@@ -73,7 +73,7 @@ export const USER_MANUAL_SECTIONS: ManualSection[] = [
   {
     id: "rubrik",
     category: "Modul Aktif",
-    title: "3. Modul Inti Penjurian (Rubrik & Bobot)",
+    title: "3. Modul Rubrikasi (Rubrik & Bobot)",
     badge: "Wajib",
     summary:
       "Paket wajib penjurian lengkap: rubrik bertingkat per jenjang (duplikasi sekali klik & auto-save), penalti terpisah, juara kustom, monitor live, Berita Acara A4, dan link rekap privat.",
@@ -81,7 +81,7 @@ export const USER_MANUAL_SECTIONS: ManualSection[] = [
       {
         heading: "Pilih Jenjang & Mode Perhitungan",
         detail:
-          "Buka menu Modul Inti Penjurian lalu pilih jenjang di bagian atas. Gunakan 'Pengali Nilai' (misal untuk LKBB/Paskibra: skor × pengali) atau 'Bobot Persen (100%)' (total semua sub-kriteria wajib tepat 100%).",
+          "Buka menu Modul Rubrikasi lalu pilih jenjang di bagian atas. Gunakan 'Pengali Nilai' (misal untuk LKBB/Paskibra: skor × pengali) atau 'Bobot Persen (100%)' (total semua sub-kriteria wajib tepat 100%).",
       },
       {
         heading: "Susun Kriteria Utama & Sub-Kriteria",
@@ -534,6 +534,31 @@ export const USER_MANUAL_SECTIONS: ManualSection[] = [
       "Pembeli dapat mengunduh E-Ticket sebagai gambar PNG langsung dari HP tanpa menunggu PDF dari server.",
       "Kedua sub-fitur (Tiket Suporter dan Kotak Protes) memiliki saklar aktif terpisah sehingga bisa digunakan sesuai kebutuhan event.",
       "Klasemen Suporter Terbanyak otomatis muncul di menu Juara & Peringkat (/events/[id]/awards) bersama kategori favorit berbasis Like IG (seperti Pasukan Terfavorit & Danton Terfavorit).",
+    ],
+  },
+  {
+    id: "turnamen-liga-bracket",
+    category: "Modul Aktif",
+    title: "17. Turnamen, Liga (Round-Robin) & Bracket",
+    badge: "Add-on Rp15.000",
+    summary:
+      "Kelola turnamen dengan format Gugur Langsung, Liga/Round-Robin, atau Fase Grup → Gugur lengkap dengan klasemen otomatis (poin & selisih gol) serta auto-advance ke bagan gugur.",
+    steps: [
+      {
+        heading: "Pilih Format Turnamen & Pengaturan Poin",
+        detail:
+          "Buka menu Turnamen, Liga & Bracket (/events/[id]/bracket) tab 'Klasemen & Jadwal Grup'. Pilih format (Gugur Langsung / Liga Round-Robin / Fase Grup → Gugur), atur poin Menang/Seri/Kalah, dan jumlah tim lolos per grup.",
+      },
+      {
+        heading: "Bagi Grup & Buat Jadwal Round-Robin",
+        detail:
+          "Gunakan tombol 'Bagi Grup Acak' atau buat grup manual lalu pindahkan tim. Klik 'Buat Jadwal Grup' (opsi 1x bertemu atau 2x home-away) untuk menghasilkan jadwal all-play-all otomatis.",
+      },
+      {
+        heading: "Input Skor Wasit & Auto-Advance ke Bracket",
+        detail:
+          "Wasit dengan izin canManageBracket di Master Juri bisa login pakai 1 PIN yang sama di /juri untuk memilih tab 'Fase Grup' atau 'Babak Gugur'. Setiap skor grup yang disimpan otomatis memperbarui klasemen (PTS, GD, GF). Saat fase grup selesai, klik 'Kirim Tim Lolos ke Bracket' (pola silang A1 vs B2).",
+      },
     ],
   },
 ];

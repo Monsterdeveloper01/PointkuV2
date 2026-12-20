@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AwardManager } from "@/components/award-manager";
 import { FavoriteAwardsManager } from "@/components/favorite-awards-manager";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -13,6 +14,10 @@ import {
 import { Trophy } from "lucide-react";
 import { requireUser } from "@/core/auth/session";
 import { prisma } from "@/lib/prisma";
+import {
+  computeGroupStandings,
+  normalizeTournamentFormat,
+} from "@/modules/bracket/group-stage";
 import { deriveBracketPlacements } from "@/modules/bracket/placements";
 import {
   computeAwardsForCategory,
@@ -146,7 +151,20 @@ export default async function EventAwardsPage({
     event.categories[0] ??
     null;
 
-  const [awardRules, participants, scores, penaltyLogs, matches] = activeCategory
+  const tournamentFormat = normalizeTournamentFormat(
+    activeCategory?.tournamentFormat
+  );
+  const isRoundRobin =
+    activeCategory?.format === "BRACKET" && tournamentFormat === "ROUND_ROBIN";
+
+  const [
+    awardRules,
+    participants,
+    scores,
+    penaltyLogs,
+    matches,
+    tournamentGroups,
+  ] = activeCategory
     ? await Promise.all([
         prisma.awardRule.findMany({
           where: { eventId: event.id, categoryId: activeCategory.id },
@@ -190,17 +208,75 @@ export default async function EventAwardsPage({
           where: { eventId: event.id, categoryId: activeCategory.id },
           orderBy: [{ round: "asc" }, { matchOrder: "asc" }],
           select: {
+            id: true,
+            stage: true,
+            groupId: true,
             round: true,
             participantAId: true,
             participantBId: true,
+            scoreA: true,
+            scoreB: true,
+            isDraw: true,
             winnerId: true,
             status: true,
           },
         }),
+        isRoundRobin
+          ? prisma.tournamentGroup.findMany({
+              where: { eventId: event.id, categoryId: activeCategory.id },
+              orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+              include: {
+                teams: {
+                  include: {
+                    participant: {
+                      select: { id: true, code: true, name: true },
+                    },
+                  },
+                },
+              },
+            })
+          : Promise.resolve([]),
       ])
-    : [[], [], [], [], []];
+    : [[], [], [], [], [], []];
 
-  const bracketPlacements = deriveBracketPlacements(matches, participants);
+  const knockoutMatches = matches.filter((m) => m.stage !== "GROUP");
+  const bracketPlacements = deriveBracketPlacements(
+    knockoutMatches,
+    participants
+  );
+
+  const groupMatches = matches.filter((m) => m.stage === "GROUP");
+  const roundRobinStandings =
+    isRoundRobin && activeCategory
+      ? tournamentGroups.map((group) => {
+          const teams = group.teams.map((t) => t.participant);
+          const grpMatches = groupMatches.filter((m) => m.groupId === group.id);
+          const standings = computeGroupStandings({
+            teams,
+            matches: grpMatches.map((m) => ({
+              id: m.id,
+              groupId: m.groupId,
+              participantAId: m.participantAId,
+              participantBId: m.participantBId,
+              scoreA: m.scoreA,
+              scoreB: m.scoreB,
+              isDraw: m.isDraw,
+              status: m.status,
+              winnerId: m.winnerId,
+            })),
+            pointsWin: activeCategory.pointsWin ?? 3,
+            pointsDraw: activeCategory.pointsDraw ?? 1,
+            pointsLoss: activeCategory.pointsLoss ?? 0,
+          });
+          return {
+            group,
+            top3: standings.slice(0, 3),
+            finishedCount: grpMatches.filter((m) => m.status === "FINISHED")
+              .length,
+            totalMatches: grpMatches.length,
+          };
+        })
+      : [];
 
   const rubricConfig = activeCategory
     ? getCategoryRubricConfig(rubricEventModule?.config, activeCategory.id)
@@ -262,60 +338,160 @@ export default async function EventAwardsPage({
             </CardContent>
           </Card>
 
-          <Card className="border-amber-200 bg-amber-50/40">
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Trophy className="size-4 text-amber-600" />
-                Juara Otomatis dari Bagan &amp; Bracket — {activeCategory.name}
-              </CardTitle>
-              <CardDescription>
-                Jenjang ini memakai format <strong>Bracket (Sistem Gugur)</strong>{" "}
-                — Anda tidak perlu membuat aturan juara rubrik. Pemenang
-                ditetapkan otomatis dari hasil laga di menu{" "}
-                <Link
-                  href={`/events/${event.id}/bracket?categoryId=${activeCategory.id}`}
-                  className="font-semibold text-[#2B468B] underline"
-                >
-                  Bagan &amp; Bracket
-                </Link>
-                .
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-lg border border-amber-200 bg-white p-3">
-                <p className="text-[11px] font-semibold uppercase text-amber-800">
-                  Juara 1
-                </p>
-                <p className="mt-1 font-bold text-[#2B2F36]">
-                  {bracketPlacements.champion
-                    ? `${bracketPlacements.champion.code} — ${bracketPlacements.champion.name}`
-                    : "Menunggu hasil Final"}
-                </p>
-              </div>
-              <div className="rounded-lg border bg-white p-3">
-                <p className="text-[11px] font-semibold uppercase text-slate-600">
-                  Juara 2
-                </p>
-                <p className="mt-1 font-bold text-[#2B2F36]">
-                  {bracketPlacements.runnerUp
-                    ? `${bracketPlacements.runnerUp.code} — ${bracketPlacements.runnerUp.name}`
-                    : "Menunggu hasil Final"}
-                </p>
-              </div>
-              <div className="rounded-lg border bg-white p-3">
-                <p className="text-[11px] font-semibold uppercase text-slate-600">
-                  Juara 3 Bersama
-                </p>
-                <p className="mt-1 text-sm font-semibold text-[#2B2F36]">
-                  {bracketPlacements.semifinalists.length > 0
-                    ? bracketPlacements.semifinalists
-                        .map((s) => `${s.code} — ${s.name}`)
-                        .join(", ")
-                    : "Menunggu hasil Semifinal"}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          {isRoundRobin ? (
+            <Card className="border-amber-200 bg-amber-50/40">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Trophy className="size-4 text-amber-600" />
+                  Juara Otomatis Liga / Round-Robin — {activeCategory.name}
+                </CardTitle>
+                <CardDescription>
+                  Jenjang ini memakai format{" "}
+                  <strong>Liga / Round-Robin</strong> (Menang{" "}
+                  {activeCategory.pointsWin} · Seri {activeCategory.pointsDraw}{" "}
+                  · Kalah {activeCategory.pointsLoss}) — peringkat ditetapkan
+                  otomatis dari klasemen akhir di menu{" "}
+                  <Link
+                    href={`/events/${event.id}/bracket?categoryId=${activeCategory.id}`}
+                    className="font-semibold text-[#2B468B] underline"
+                  >
+                    Bagan &amp; Bracket
+                  </Link>
+                  .
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {roundRobinStandings.length === 0 ? (
+                  <p className="rounded-lg border border-dashed bg-white px-4 py-6 text-center text-sm text-muted-foreground">
+                    Belum ada grup atau jadwal liga yang dibuat untuk jenjang
+                    ini.
+                  </p>
+                ) : (
+                  <div
+                    className={
+                      roundRobinStandings.length > 1
+                        ? "grid gap-4 md:grid-cols-2"
+                        : "space-y-4"
+                    }
+                  >
+                    {roundRobinStandings.map(
+                      ({ group, top3, finishedCount, totalMatches }) => (
+                        <div
+                          key={group.id}
+                          className="overflow-hidden rounded-xl border border-amber-200/80 bg-white"
+                        >
+                          <div className="flex items-center justify-between gap-2 border-b bg-[#F8FAFC] px-4 py-2.5">
+                            <p className="text-sm font-bold text-[#2B2F36]">
+                              {group.name}
+                            </p>
+                            <Badge variant="outline" className="text-[10px]">
+                              {finishedCount}/{totalMatches} laga selesai
+                            </Badge>
+                          </div>
+                          {top3.length === 0 ? (
+                            <p className="px-4 py-4 text-xs text-muted-foreground">
+                              Belum ada tim pada grup ini.
+                            </p>
+                          ) : (
+                            <div className="divide-y">
+                              {top3.map((row) => {
+                                const gdFormatted =
+                                  row.gd > 0 ? `+${row.gd}` : String(row.gd);
+                                return (
+                                  <div
+                                    key={row.participantId}
+                                    className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="text-[11px] font-semibold uppercase text-amber-800">
+                                        Peringkat {row.rank}
+                                      </p>
+                                      <p className="truncate font-bold text-[#2B2F36]">
+                                        {row.code} — {row.name}
+                                      </p>
+                                    </div>
+                                    <div className="shrink-0 text-right font-mono text-xs tabular-nums">
+                                      <p className="font-bold text-[#2B468B]">
+                                        {row.pts} PTS
+                                      </p>
+                                      <p className="text-[11px] text-muted-foreground">
+                                        GD {gdFormatted}
+                                      </p>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="border-amber-200 bg-amber-50/40">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Trophy className="size-4 text-amber-600" />
+                  Juara Otomatis dari Bagan &amp; Bracket —{" "}
+                  {activeCategory.name}
+                </CardTitle>
+                <CardDescription>
+                  Jenjang ini memakai format{" "}
+                  <strong>
+                    {tournamentFormat === "GROUP_KNOCKOUT"
+                      ? "Bracket (Fase Grup → Gugur)"
+                      : "Bracket (Sistem Gugur)"}
+                  </strong>{" "}
+                  — Anda tidak perlu membuat aturan juara rubrik. Pemenang
+                  ditetapkan otomatis dari hasil laga babak gugur di menu{" "}
+                  <Link
+                    href={`/events/${event.id}/bracket?categoryId=${activeCategory.id}`}
+                    className="font-semibold text-[#2B468B] underline"
+                  >
+                    Bagan &amp; Bracket
+                  </Link>
+                  .
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-lg border border-amber-200 bg-white p-3">
+                  <p className="text-[11px] font-semibold uppercase text-amber-800">
+                    Juara 1
+                  </p>
+                  <p className="mt-1 font-bold text-[#2B2F36]">
+                    {bracketPlacements.champion
+                      ? `${bracketPlacements.champion.code} — ${bracketPlacements.champion.name}`
+                      : "Menunggu hasil Final"}
+                  </p>
+                </div>
+                <div className="rounded-lg border bg-white p-3">
+                  <p className="text-[11px] font-semibold uppercase text-slate-600">
+                    Juara 2
+                  </p>
+                  <p className="mt-1 font-bold text-[#2B2F36]">
+                    {bracketPlacements.runnerUp
+                      ? `${bracketPlacements.runnerUp.code} — ${bracketPlacements.runnerUp.name}`
+                      : "Menunggu hasil Final"}
+                  </p>
+                </div>
+                <div className="rounded-lg border bg-white p-3">
+                  <p className="text-[11px] font-semibold uppercase text-slate-600">
+                    Juara 3 Bersama
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-[#2B2F36]">
+                    {bracketPlacements.semifinalists.length > 0
+                      ? bracketPlacements.semifinalists
+                          .map((s) => `${s.code} — ${s.name}`)
+                          .join(", ")
+                      : "Menunggu hasil Semifinal"}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
       ) : (
         <div className="space-y-6">

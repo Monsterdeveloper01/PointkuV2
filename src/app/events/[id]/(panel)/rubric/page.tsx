@@ -56,7 +56,7 @@ export default async function EventRubricPage({
     : null;
 
   const rubricCategories = event.categories.filter(
-    (c) => c.format !== "BRACKET"
+    (c) => c.format === "RUBRIC"
   );
   const activeCategory =
     rubricCategories.find((c) => c.id === requestedCategoryId) ??
@@ -67,20 +67,20 @@ export default async function EventRubricPage({
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-[#2B2F36]">
-          Modul Inti Penjurian per Jenjang
+          Modul Rubrikasi per Jenjang
         </h1>
         <p className="text-sm text-muted-foreground">
           Atur Kriteria Utama dan Sub-Kriteria penilaian dengan mode Pengali
-          atau Bobot Persen.
+          atau Bobot Persen (khusus jenjang berformat Rubrik &amp; Nilai).
         </p>
       </div>
 
       {!rubricEventModule ? (
         <Card>
           <CardHeader>
-            <CardTitle>Modul Inti Penjurian tidak aktif</CardTitle>
+            <CardTitle>Modul Rubrikasi tidak aktif</CardTitle>
             <CardDescription>
-              Event ini tidak mengaktifkan Modul Inti Penjurian.
+              Event ini tidak mengaktifkan Modul Rubrikasi (Modul Inti Penjurian).
             </CardDescription>
           </CardHeader>
           <CardContent>

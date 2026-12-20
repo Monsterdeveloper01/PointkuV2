@@ -123,7 +123,7 @@ export function EventSidebarShell({
       ...(sidebar.hasRubric
         ? [
             {
-              label: "Modul Inti Penjurian",
+              label: "Modul Rubrikasi",
               href: `${basePath}/rubric`,
               icon: ClipboardCheck,
               hint: "Kriteria & pengali",
@@ -145,10 +145,10 @@ export function EventSidebarShell({
       ...(sidebar.hasBracket
         ? [
             {
-              label: "Bagan & Bracket",
+              label: "Turnamen, Liga & Bracket",
               href: `${basePath}/bracket`,
               icon: GitFork,
-              hint: "Sistem gugur & skor",
+              hint: "Grup, klasemen & gugur",
             },
           ]
         : []),

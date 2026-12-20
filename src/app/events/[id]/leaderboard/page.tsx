@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Clock, EyeOff, Trophy } from "lucide-react";
+import { ArrowLeft, Clock, EyeOff, GitFork, LayoutList, Trophy } from "lucide-react";
 import { BroadcastBracketView } from "@/components/broadcast-bracket-view";
 import { AutoRefreshControl } from "@/components/auto-refresh";
 import { LeaderboardViewTabs } from "@/components/leaderboard-view-tabs";
+import { TournamentStandingsView } from "@/components/tournament-standings-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +24,10 @@ import {
 } from "@/components/ui/table";
 import { getCurrentUser } from "@/core/auth/session";
 import { prisma } from "@/lib/prisma";
+import {
+  computeGroupStandings,
+  normalizeTournamentFormat,
+} from "@/modules/bracket/group-stage";
 import { computeAwardsForCategory } from "@/modules/leaderboard/awards";
 import { aggregateLeaderboardByCriteria } from "@/modules/leaderboard/criteria-aggregate";
 import { getLeaderboardPublicState } from "@/modules/leaderboard/visibility";
@@ -55,7 +60,7 @@ export default async function EventLeaderboardPage({
         },
       },
       modules: {
-        where: { module: { slug: { in: ["leaderboard", "rubric"] } } },
+        where: { module: { slug: { in: ["leaderboard", "rubric", "bracket"] } } },
         include: { module: { select: { slug: true } } },
       },
     },
@@ -83,7 +88,14 @@ export default async function EventLeaderboardPage({
     event.categories[0] ??
     null;
 
-  const [participants, scores, bracketMatches, penaltyLogs, awardRules] =
+  const [
+    participants,
+    scores,
+    bracketMatches,
+    tournamentGroups,
+    penaltyLogs,
+    awardRules,
+  ] =
     leaderboardEnabled && canView && activeCategory
       ? await Promise.all([
           prisma.participant.findMany({
@@ -115,6 +127,22 @@ export default async function EventLeaderboardPage({
             },
             orderBy: [{ round: "asc" }, { matchOrder: "asc" }],
           }),
+          prisma.tournamentGroup.findMany({
+            where: {
+              eventId: event.id,
+              categoryId: activeCategory.id,
+            },
+            orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+            include: {
+              teams: {
+                include: {
+                  participant: {
+                    select: { id: true, code: true, name: true },
+                  },
+                },
+              },
+            },
+          }),
           prisma.penaltyLog.findMany({
             where: {
               eventId: event.id,
@@ -141,7 +169,59 @@ export default async function EventLeaderboardPage({
             orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
           }),
         ])
-      : [[], [], [], [], []];
+      : [[], [], [], [], [], []];
+
+  const isBracketCategory = activeCategory?.format === "BRACKET";
+  const tournamentFormat = normalizeTournamentFormat(
+    activeCategory?.tournamentFormat
+  );
+  const groupMatches = bracketMatches.filter((m) => m.stage === "GROUP");
+  const knockoutMatches = bracketMatches.filter((m) => m.stage !== "GROUP");
+  const participantMap = new Map(participants.map((p) => [p.id, p]));
+  const highlightTopN =
+    tournamentFormat === "GROUP_KNOCKOUT"
+      ? (activeCategory?.advancePerGroup ?? 0)
+      : 0;
+
+  const standingsByGroup =
+    isBracketCategory &&
+    activeCategory &&
+    (tournamentFormat === "ROUND_ROBIN" || tournamentFormat === "GROUP_KNOCKOUT")
+      ? tournamentGroups.map((group) => {
+          const teams = group.teams.map((t) => t.participant);
+          const grpMatches = groupMatches.filter((m) => m.groupId === group.id);
+          const standings = computeGroupStandings({
+            teams,
+            matches: grpMatches.map((m) => ({
+              id: m.id,
+              groupId: m.groupId,
+              participantAId: m.participantAId,
+              participantBId: m.participantBId,
+              scoreA: m.scoreA,
+              scoreB: m.scoreB,
+              isDraw: m.isDraw,
+              status: m.status,
+              winnerId: m.winnerId,
+            })),
+            pointsWin: activeCategory.pointsWin ?? 3,
+            pointsDraw: activeCategory.pointsDraw ?? 1,
+            pointsLoss: activeCategory.pointsLoss ?? 0,
+          });
+          const recentMatches = grpMatches
+            .filter((m) => m.status === "LIVE" || m.status === "FINISHED")
+            .sort((a, b) => {
+              if (a.status === "LIVE" && b.status !== "LIVE") return -1;
+              if (b.status === "LIVE" && a.status !== "LIVE") return 1;
+              return b.updatedAt.getTime() - a.updatedAt.getTime();
+            })
+            .slice(0, 6);
+          return {
+            group,
+            standings,
+            recentMatches,
+          };
+        })
+      : [];
 
   const activeRubricConfig =
     rubricModule && activeCategory
@@ -362,46 +442,234 @@ export default async function EventLeaderboardPage({
             </CardContent>
           </Card>
 
-          {bracketMatches.length > 0 ? (
-            <Card className="bg-white">
-              <CardHeader>
-                <CardTitle>
-                  Bagan Turnamen — {activeCategory.name}
-                </CardTitle>
-                <CardDescription>
-                  Klik <strong>Mode Proyektor</strong> untuk tampilan layar
-                  panggung 16:9 dark broadcast.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <BroadcastBracketView
-                  eventTitle={event.title}
-                  categoryName={activeCategory.name}
-                  categories={event.categories.map((cat) => ({
-                    id: cat.id,
-                    name: cat.name,
-                    href: `/events/${event.id}/leaderboard?categoryId=${cat.id}`,
-                  }))}
-                  activeCategoryId={activeCategory.id}
-                  matches={bracketMatches.map((m) => ({
-                    id: m.id,
-                    round: m.round,
-                    matchOrder: m.matchOrder,
-                    participantAId: m.participantAId,
-                    participantBId: m.participantBId,
-                    scoreA: m.scoreA,
-                    scoreB: m.scoreB,
-                    winnerId: m.winnerId,
-                    nextMatchId: m.nextMatchId,
-                    nextSlot: m.nextSlot,
-                    status: m.status,
-                    updatedBy: m.updatedBy,
-                    updatedAt: m.updatedAt.toISOString(),
-                  }))}
-                  participants={participants}
-                />
-              </CardContent>
-            </Card>
+          {isBracketCategory ? (
+            <div className="space-y-6">
+              {tournamentFormat === "ROUND_ROBIN" ||
+              tournamentFormat === "GROUP_KNOCKOUT" ? (
+                standingsByGroup.length === 0 ? (
+                  <Card className="projector-surface bg-white">
+                    <CardHeader>
+                      <div className="flex items-center gap-2">
+                        <LayoutList className="size-5 text-[#2B468B]" />
+                        <CardTitle>
+                          Klasemen Fase Grup — {activeCategory.name}
+                        </CardTitle>
+                      </div>
+                      <CardDescription>
+                        Grup dan jadwal pertandingan untuk format{" "}
+                        {tournamentFormat === "ROUND_ROBIN"
+                          ? "Liga / Round-Robin"
+                          : "Fase Grup → Gugur"}{" "}
+                        belum dibuat oleh panitia.
+                      </CardDescription>
+                    </CardHeader>
+                  </Card>
+                ) : (
+                  <Card className="projector-surface bg-white">
+                    <CardHeader>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <LayoutList className="size-5 text-[#2B468B]" />
+                          <CardTitle>
+                            Klasemen{" "}
+                            {tournamentFormat === "ROUND_ROBIN"
+                              ? "Liga / Round-Robin"
+                              : "Fase Grup"}{" "}
+                            — {activeCategory.name}
+                          </CardTitle>
+                        </div>
+                        <Badge variant="outline" className="text-xs">
+                          {tournamentFormat === "ROUND_ROBIN"
+                            ? "Liga / Round-Robin"
+                            : "Fase Grup → Gugur"}
+                        </Badge>
+                      </div>
+                      <CardDescription>
+                        Sistem poin: Menang {activeCategory.pointsWin} · Seri{" "}
+                        {activeCategory.pointsDraw} · Kalah{" "}
+                        {activeCategory.pointsLoss}.
+                        {highlightTopN > 0
+                          ? ` Top ${highlightTopN} tim per grup lolos ke babak gugur.`
+                          : ""}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div
+                        className={
+                          standingsByGroup.length > 1
+                            ? "grid gap-5 lg:grid-cols-2"
+                            : "space-y-5"
+                        }
+                      >
+                        {standingsByGroup.map(
+                          ({ group, standings, recentMatches }) => (
+                            <div key={group.id} className="space-y-3">
+                              <TournamentStandingsView
+                                title={group.name}
+                                standings={standings}
+                                highlightTopN={highlightTopN}
+                              />
+
+                              {recentMatches.length > 0 ? (
+                                <div className="space-y-1.5 rounded-xl border border-slate-200 bg-[#F8FAFC] p-3">
+                                  <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                                    Laga Live &amp; Selesai ({recentMatches.length})
+                                  </p>
+                                  <div className="divide-y divide-slate-200/80">
+                                    {recentMatches.map((m) => {
+                                      const teamA = m.participantAId
+                                        ? participantMap.get(m.participantAId)
+                                        : null;
+                                      const teamB = m.participantBId
+                                        ? participantMap.get(m.participantBId)
+                                        : null;
+                                      const isLive = m.status === "LIVE";
+                                      const isFinished = m.status === "FINISHED";
+                                      const isDrawResult =
+                                        isFinished &&
+                                        (m.isDraw ||
+                                          (m.scoreA !== null &&
+                                            m.scoreB !== null &&
+                                            m.scoreA === m.scoreB));
+
+                                      return (
+                                        <div
+                                          key={m.id}
+                                          className="flex items-center justify-between gap-2 py-2 text-xs"
+                                        >
+                                          <div className="min-w-0 flex-1 truncate font-medium text-[#2B2F36]">
+                                            <span
+                                              className={
+                                                isFinished &&
+                                                m.winnerId === m.participantAId
+                                                  ? "font-bold text-[#2B468B]"
+                                                  : ""
+                                              }
+                                            >
+                                              {teamA?.name ?? "TBD"}
+                                            </span>
+                                            <span className="mx-1.5 text-muted-foreground">
+                                              vs
+                                            </span>
+                                            <span
+                                              className={
+                                                isFinished &&
+                                                m.winnerId === m.participantBId
+                                                  ? "font-bold text-[#2B468B]"
+                                                  : ""
+                                              }
+                                            >
+                                              {teamB?.name ?? "TBD"}
+                                            </span>
+                                          </div>
+
+                                          <div className="flex shrink-0 items-center gap-1.5">
+                                            {m.scoreA !== null &&
+                                            m.scoreB !== null ? (
+                                              <span className="rounded bg-white px-2 py-0.5 font-mono font-bold tabular-nums text-[#2B2F36] ring-1 ring-slate-200">
+                                                {m.scoreA}–{m.scoreB}
+                                              </span>
+                                            ) : null}
+
+                                            {isLive ? (
+                                              <Badge className="bg-[#D6000D] px-1.5 py-0 text-[10px] text-white">
+                                                LIVE
+                                              </Badge>
+                                            ) : isDrawResult ? (
+                                              <Badge
+                                                variant="outline"
+                                                className="border-amber-300 bg-amber-50 px-1.5 py-0 text-[10px] text-amber-700"
+                                              >
+                                                Seri
+                                              </Badge>
+                                            ) : (
+                                              <Badge
+                                                variant="outline"
+                                                className="border-emerald-200 bg-emerald-50 px-1.5 py-0 text-[10px] text-emerald-700"
+                                              >
+                                                Selesai
+                                              </Badge>
+                                            )}
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              ) : null}
+                            </div>
+                          )
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              ) : null}
+
+              {tournamentFormat === "KNOCKOUT" ||
+              tournamentFormat === "GROUP_KNOCKOUT" ? (
+                knockoutMatches.length > 0 ? (
+                  <Card className="bg-white">
+                    <CardHeader>
+                      <div className="flex items-center gap-2">
+                        <GitFork className="size-5 text-[#2B468B]" />
+                        <CardTitle>
+                          Bagan Babak Gugur — {activeCategory.name}
+                        </CardTitle>
+                      </div>
+                      <CardDescription>
+                        Klik <strong>Mode Proyektor</strong> untuk tampilan layar
+                        panggung 16:9 dark broadcast.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <BroadcastBracketView
+                        eventTitle={event.title}
+                        categoryName={activeCategory.name}
+                        categories={event.categories.map((cat) => ({
+                          id: cat.id,
+                          name: cat.name,
+                          href: `/events/${event.id}/leaderboard?categoryId=${cat.id}`,
+                        }))}
+                        activeCategoryId={activeCategory.id}
+                        matches={knockoutMatches.map((m) => ({
+                          id: m.id,
+                          round: m.round,
+                          matchOrder: m.matchOrder,
+                          participantAId: m.participantAId,
+                          participantBId: m.participantBId,
+                          scoreA: m.scoreA,
+                          scoreB: m.scoreB,
+                          winnerId: m.winnerId,
+                          nextMatchId: m.nextMatchId,
+                          nextSlot: m.nextSlot,
+                          status: m.status,
+                          updatedBy: m.updatedBy,
+                          updatedAt: m.updatedAt.toISOString(),
+                        }))}
+                        participants={participants}
+                      />
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <Card className="projector-surface bg-white">
+                    <CardHeader>
+                      <div className="flex items-center gap-2">
+                        <GitFork className="size-5 text-[#2B468B]" />
+                        <CardTitle className="text-base">
+                          Bagan babak gugur belum dibuat.
+                        </CardTitle>
+                      </div>
+                      <CardDescription>
+                        {tournamentFormat === "GROUP_KNOCKOUT"
+                          ? "Bagan babak gugur akan tampil otomatis setelah panitia mengirimkan tim lolos dari fase grup."
+                          : "Panitia belum membuat bagan pertandingan untuk jenjang ini."}
+                      </CardDescription>
+                    </CardHeader>
+                  </Card>
+                )
+              ) : null}
+            </div>
           ) : (
             <>
               <div className="grid gap-4 sm:grid-cols-3">

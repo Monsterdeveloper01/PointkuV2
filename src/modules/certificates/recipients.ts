@@ -64,6 +64,7 @@ export async function loadEventCertificateRecipients(
         orderBy: [{ round: "asc" }, { matchOrder: "asc" }],
         select: {
           categoryId: true,
+          stage: true,
           round: true,
           participantAId: true,
           participantBId: true,

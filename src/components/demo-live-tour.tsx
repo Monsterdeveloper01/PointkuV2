@@ -64,8 +64,8 @@ const TOUR_STOPS: TourStop[] = [
   },
   {
     key: "rubric",
-    shortTitle: "Rubrik",
-    title: "5. Modul Inti Penjurian (Rubrik)",
+    shortTitle: "Rubrikasi",
+    title: "5. Modul Rubrikasi (Rubrik & Bobot)",
     pathSuffix: "/rubric",
     description:
       "Rubrik kombinasi AVG (Gerakan di Tempat) dan SUM (Variasi & Formasi), tipe tombol predikat (Tiered), auto-save, dan duplikasi lintas jenjang.",
@@ -82,12 +82,12 @@ const TOUR_STOPS: TourStop[] = [
   },
   {
     key: "bracket",
-    shortTitle: "Bracket",
-    title: "7. Bagan & Bracket Turnamen",
+    shortTitle: "Turnamen",
+    title: "7. Turnamen, Liga & Bracket",
     pathSuffix: "/bracket",
     description:
-      "Contoh turnamen sistem gugur Futsal Cup (4 tim). Semifinal sudah selesai dan laga Final sedang LIVE. Pemenang otomatis naik ke babak berikutnya.",
-    tip: "Pilih jenjang 'Futsal Cup' untuk melihat bagannya.",
+      "Pilih 1 format per jenjang (Gugur Langsung, Liga Round-Robin, atau Fase Grup → Gugur). Bagi grup acak/manual, buat jadwal Round-Robin otomatis, pantau klasemen poin & selisih gol real-time, auto-advance A1 vs B2 ke bagan gugur, hingga banner podium juara.",
+    tip: "Pilih jenjang 'Futsal Cup' untuk melihat Fase Grup (Grup A & B) lengkap dengan klasemen serta bagan gugur menuju podium.",
   },
   {
     key: "live-recap",
@@ -104,8 +104,8 @@ const TOUR_STOPS: TourStop[] = [
     title: "9. Juara, Favorit & Suporter",
     pathSuffix: "/awards",
     description:
-      "Racik gelar juara bebas (Umum, Utama, Harapan, Vafor) sekaligus Kategori Favorit Like IG (Pasukan & Danton Terfavorit) dan Klasemen Best Supporter otomatis dari tiket.",
-    tip: "Aturan juara bisa langsung diduplikasi ke jenjang lain sekali klik.",
+      "Racik aturan Juara & Peringkat kustom per jenjang (Umum, Utama, Harapan, Vafor) sekaligus Kategori Favorit Like IG (Pasukan Terfavorit & Danton Terfavorit) dan Klasemen Best Supporter otomatis dari tiket lunas.",
+    tip: "Aturan juara dapat diduplikasi lintas jenjang, dan daftar Favorit serta Best Supporter langsung siap masuk Berita Acara.",
   },
   {
     key: "leaderboard-settings",

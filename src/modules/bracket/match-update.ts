@@ -1,5 +1,28 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { normalizeTournamentFormat } from "./group-stage";
+
+function assertKnockoutMatch(match: {
+  stage: string;
+  category: { format: string; tournamentFormat: string };
+}): { ok: true } | { ok: false; error: string } {
+  if (match.stage === "GROUP") {
+    return {
+      ok: false,
+      error: "Pertandingan fase grup harus diperbarui melalui panel skor grup.",
+    };
+  }
+  if (
+    match.category.format !== "BRACKET" ||
+    normalizeTournamentFormat(match.category.tournamentFormat) === "ROUND_ROBIN"
+  ) {
+    return {
+      ok: false,
+      error: "Jenjang ini memakai format Liga / Round-Robin (bukan bagan gugur).",
+    };
+  }
+  return { ok: true };
+}
 
 export function parseMatchScore(raw: unknown): number | null {
   const num = Number(raw);
@@ -31,11 +54,18 @@ export async function saveLiveMatchScore({
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const match = await prisma.match.findFirst({
     where: { id: matchId, eventId },
-    select: { id: true, status: true },
+    select: {
+      id: true,
+      stage: true,
+      status: true,
+      category: { select: { format: true, tournamentFormat: true } },
+    },
   });
   if (!match) {
     return { ok: false, error: "Pertandingan tidak ditemukan." };
   }
+  const guard = assertKnockoutMatch(match);
+  if (!guard.ok) return guard;
 
   await prisma.match.update({
     where: { id: match.id },
@@ -70,16 +100,20 @@ export async function completeMatchAndAdvance({
     where: { id: matchId, eventId },
     select: {
       id: true,
+      stage: true,
       participantAId: true,
       participantBId: true,
       nextMatchId: true,
       nextSlot: true,
+      category: { select: { format: true, tournamentFormat: true } },
     },
   });
 
   if (!match) {
     return { ok: false, error: "Pertandingan tidak ditemukan." };
   }
+  const guard = assertKnockoutMatch(match);
+  if (!guard.ok) return guard;
 
   if (
     !winnerId ||

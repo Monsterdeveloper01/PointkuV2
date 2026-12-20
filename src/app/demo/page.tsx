@@ -80,8 +80,8 @@ const DEMO_HIGHLIGHTS = [
   {
     step: "bracket",
     icon: GitFork,
-    label: "7. Bagan & Bracket",
-    desc: "Sistem gugur Futsal Cup dengan pemenang otomatis dari skor tertinggi.",
+    label: "7. Turnamen, Liga & Bracket",
+    desc: "Gugur Langsung, Liga Round-Robin, Fase Grup → Gugur, klasemen & podium otomatis.",
   },
   {
     step: "live-recap",
@@ -92,8 +92,8 @@ const DEMO_HIGHLIGHTS = [
   {
     step: "awards",
     icon: Award,
-    label: "9. Juara, Favorit & Suporter",
-    desc: "Juara kustom, Like IG (Pasukan/Danton Favorit) & Best Supporter otomatis.",
+    label: "9. Juara, Vote Favorit (Like IG) & Suporter",
+    desc: "Juara & peringkat kustom, Like IG (Pasukan/Danton Terfavorit) & Best Supporter otomatis.",
   },
   {
     step: "leaderboard-settings",

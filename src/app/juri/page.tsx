@@ -8,7 +8,14 @@ import {
 import {
   JudgeBracketPanel,
   type JudgeBracketMatchItem,
+  type JudgeGroupMatchItem,
+  type JudgeTournamentGroupItem,
 } from "@/components/judge-bracket-panel";
+import {
+  computeGroupStandings,
+  normalizeTournamentFormat,
+  type GroupStandingRow,
+} from "@/modules/bracket/group-stage";
 import { JudgeHeader } from "@/components/judge-header";
 import { JudgeLoginForm } from "@/components/judge-login-form";
 import {
@@ -121,7 +128,16 @@ export default async function JudgePortalPage() {
     prisma.category.findMany({
       where: { eventId: verified.event.id },
       orderBy: { createdAt: "asc" },
-      select: { id: true, name: true },
+      select: {
+        id: true,
+        name: true,
+        format: true,
+        tournamentFormat: true,
+        pointsWin: true,
+        pointsDraw: true,
+        pointsLoss: true,
+        advancePerGroup: true,
+      },
     }),
     prisma.eventModule.findMany({
       where: {
@@ -193,7 +209,8 @@ export default async function JudgePortalPage() {
     : null;
 
   const categorySummaries = allowedCategories.map((cat) => {
-    const cfg = eventRubricConfig?.byCategory[cat.id];
+    const cfg =
+      cat.format !== "BRACKET" ? eventRubricConfig?.byCategory[cat.id] : null;
     const assignedCount = cfg
       ? cfg.sections.filter((sec) =>
           canJudgeAccessSection(
@@ -220,7 +237,14 @@ export default async function JudgePortalPage() {
   const canScanTickets =
     Boolean(ticketingEventModule) && Boolean(verified.judge.canScanTickets);
 
-  const [penaltyRules, judgePenaltyLogs, rawMatches, timerConfigs, timerLogs] =
+  const [
+    penaltyRules,
+    judgePenaltyLogs,
+    rawMatches,
+    fetchedTournamentGroups,
+    timerConfigs,
+    timerLogs,
+  ] =
     allowedCategoryIds.length > 0
       ? await Promise.all([
           canUsePenalty
@@ -260,6 +284,24 @@ export default async function JudgePortalPage() {
                 ],
               })
             : Promise.resolve([]),
+          canUseBracket
+            ? prisma.tournamentGroup.findMany({
+                where: {
+                  eventId: verified.event.id,
+                  categoryId: { in: allowedCategoryIds },
+                },
+                orderBy: [
+                  { categoryId: "asc" },
+                  { sortOrder: "asc" },
+                  { name: "asc" },
+                ],
+                include: {
+                  teams: {
+                    select: { participantId: true },
+                  },
+                },
+              })
+            : Promise.resolve([]),
           canUseTimer
             ? prisma.timerConfig.findMany({
                 where: {
@@ -280,32 +322,124 @@ export default async function JudgePortalPage() {
               })
             : Promise.resolve([]),
         ])
-      : [[], [], [], [], []];
+      : [[], [], [], [], [], []];
 
   const categoryNameMap = new Map(allowedCategories.map((c) => [c.id, c.name]));
+  const categoryMap = new Map(allowedCategories.map((c) => [c.id, c]));
+  const participantLiteMap = new Map(
+    participants.map((p) => [p.id, { id: p.id, code: p.code, name: p.name }])
+  );
+
+  const rawTournamentGroups = fetchedTournamentGroups.filter((g) => {
+    const cat = g.categoryId ? categoryMap.get(g.categoryId) : undefined;
+    if (!cat || cat.format !== "BRACKET") return false;
+    return normalizeTournamentFormat(cat.tournamentFormat) !== "KNOCKOUT";
+  });
+  const groupNameMap = new Map(rawTournamentGroups.map((g) => [g.id, g.name]));
+
+  const rawKnockoutMatches = rawMatches.filter((m) => {
+    if (m.stage === "GROUP") return false;
+    const cat = categoryMap.get(m.categoryId);
+    if (!cat || cat.format !== "BRACKET") return false;
+    return normalizeTournamentFormat(cat.tournamentFormat) !== "ROUND_ROBIN";
+  });
+
+  const rawGroupMatches = rawMatches.filter((m) => {
+    if (m.stage !== "GROUP") return false;
+    const cat = categoryMap.get(m.categoryId);
+    if (!cat || cat.format !== "BRACKET") return false;
+    return normalizeTournamentFormat(cat.tournamentFormat) !== "KNOCKOUT";
+  });
+
   const maxRoundByCategory = new Map<string, number>();
-  for (const m of rawMatches) {
+  for (const m of rawKnockoutMatches) {
     const cur = maxRoundByCategory.get(m.categoryId) ?? 0;
     if (m.round > cur) maxRoundByCategory.set(m.categoryId, m.round);
   }
-  const bracketMatches: JudgeBracketMatchItem[] = rawMatches.map((m) => ({
+  const bracketMatches: JudgeBracketMatchItem[] = rawKnockoutMatches.map(
+    (m) => ({
+      id: m.id,
+      round: m.round,
+      matchOrder: m.matchOrder,
+      participantAId: m.participantAId,
+      participantBId: m.participantBId,
+      scoreA: m.scoreA,
+      scoreB: m.scoreB,
+      winnerId: m.winnerId,
+      nextMatchId: m.nextMatchId,
+      nextSlot: m.nextSlot,
+      status: m.status,
+      updatedBy: m.updatedBy,
+      updatedAt: m.updatedAt.toISOString(),
+      categoryId: m.categoryId,
+      categoryName: categoryNameMap.get(m.categoryId) ?? "",
+      totalRounds: maxRoundByCategory.get(m.categoryId) ?? m.round,
+    })
+  );
+
+  const judgeGroupMatches: JudgeGroupMatchItem[] = rawGroupMatches.map((m) => ({
     id: m.id,
+    categoryId: m.categoryId,
+    categoryName: categoryNameMap.get(m.categoryId) ?? "",
+    groupId: m.groupId,
+    groupName: m.groupId ? (groupNameMap.get(m.groupId) ?? "") : "",
     round: m.round,
     matchOrder: m.matchOrder,
     participantAId: m.participantAId,
     participantBId: m.participantBId,
     scoreA: m.scoreA,
     scoreB: m.scoreB,
-    winnerId: m.winnerId,
-    nextMatchId: m.nextMatchId,
-    nextSlot: m.nextSlot,
+    isDraw: m.isDraw,
     status: m.status,
-    updatedBy: m.updatedBy,
-    updatedAt: m.updatedAt.toISOString(),
-    categoryId: m.categoryId,
-    categoryName: categoryNameMap.get(m.categoryId) ?? "",
-    totalRounds: maxRoundByCategory.get(m.categoryId) ?? m.round,
+    winnerId: m.winnerId,
   }));
+
+  const judgeGroups: JudgeTournamentGroupItem[] = rawTournamentGroups.map(
+    (g) => ({
+      id: g.id,
+      name: g.name,
+      categoryId: g.categoryId,
+      categoryName: g.categoryId ? (categoryNameMap.get(g.categoryId) ?? "") : "",
+      sortOrder: g.sortOrder,
+    })
+  );
+
+  const groupStandings: Record<string, GroupStandingRow[]> = {};
+  const advancePerGroupMap: Record<string, number> = {};
+  for (const cat of allowedCategories) {
+    const fmt = normalizeTournamentFormat(cat.tournamentFormat);
+    advancePerGroupMap[cat.id] =
+      cat.format === "BRACKET" && fmt === "GROUP_KNOCKOUT"
+        ? cat.advancePerGroup
+        : 0;
+  }
+
+  for (const g of rawTournamentGroups) {
+    const cat = g.categoryId ? categoryMap.get(g.categoryId) : undefined;
+    const teams = g.teams
+      .map((t) => participantLiteMap.get(t.participantId))
+      .filter((t): t is { id: string; code: string; name: string } =>
+        Boolean(t)
+      );
+    const grpMatches = rawGroupMatches.filter((m) => m.groupId === g.id);
+    groupStandings[g.id] = computeGroupStandings({
+      teams,
+      matches: grpMatches.map((m) => ({
+        id: m.id,
+        groupId: m.groupId,
+        participantAId: m.participantAId,
+        participantBId: m.participantBId,
+        scoreA: m.scoreA,
+        scoreB: m.scoreB,
+        isDraw: m.isDraw,
+        status: m.status,
+        winnerId: m.winnerId,
+      })),
+      pointsWin: cat?.pointsWin ?? 3,
+      pointsDraw: cat?.pointsDraw ?? 1,
+      pointsLoss: cat?.pointsLoss ?? 0,
+    });
+  }
 
   const pickerParticipants: JudgePickerParticipant[] = participants.map((p) => ({
     id: p.id,
@@ -360,6 +494,10 @@ export default async function JudgePortalPage() {
         name: p.name,
         code: p.code,
       }))}
+      groupMatches={judgeGroupMatches}
+      groupStandings={groupStandings}
+      groups={judgeGroups}
+      advancePerGroup={advancePerGroupMap}
     />
   ) : null;
 

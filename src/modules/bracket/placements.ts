@@ -19,10 +19,12 @@ export function deriveBracketPlacements(
     participantBId: string | null;
     winnerId: string | null;
     status: string;
+    stage?: string;
   }[],
   participants: readonly BracketPlacementParticipant[]
 ): BracketPlacementSummary {
-  if (matches.length === 0) {
+  const knockoutMatches = matches.filter((m) => m.stage !== "GROUP");
+  if (knockoutMatches.length === 0) {
     return {
       hasMatches: false,
       isComplete: false,
@@ -33,8 +35,8 @@ export function deriveBracketPlacements(
   }
 
   const pMap = new Map(participants.map((p) => [p.id, p]));
-  const totalRounds = Math.max(...matches.map((m) => m.round));
-  const finalMatch = matches.find((m) => m.round === totalRounds);
+  const totalRounds = Math.max(...knockoutMatches.map((m) => m.round));
+  const finalMatch = knockoutMatches.find((m) => m.round === totalRounds);
   const isComplete = Boolean(
     finalMatch?.status === "FINISHED" && finalMatch.winnerId
   );
@@ -54,7 +56,7 @@ export function deriveBracketPlacements(
 
   const semifinalists: BracketPlacementParticipant[] =
     totalRounds >= 2
-      ? matches
+      ? knockoutMatches
           .filter((m) => m.round === totalRounds - 1 && m.status === "FINISHED")
           .map((m) => {
             const loserId =

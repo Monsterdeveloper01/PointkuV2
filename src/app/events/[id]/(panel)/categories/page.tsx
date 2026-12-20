@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { CategoryManager } from "@/components/category-manager";
 import { requireUser } from "@/core/auth/session";
 import { prisma } from "@/lib/prisma";
+import { normalizeTournamentFormat } from "@/modules/bracket/group-stage";
 import {
   countCategoryItems,
   parseEventRubricConfig,
@@ -68,6 +69,7 @@ export default async function EventCategoriesPage({
           id: c.id,
           name: c.name,
           format: c.format === "BRACKET" ? "BRACKET" : "RUBRIC",
+          tournamentFormat: normalizeTournamentFormat(c.tournamentFormat),
           participantCount: c._count.participants,
           rubricItemCount: rubricConfig
             ? countCategoryItems(

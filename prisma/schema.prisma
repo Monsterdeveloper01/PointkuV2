@@ -88,6 +88,7 @@ model Event {
   ticketItems          TicketItem[]
   protestTickets       ProtestTicket[]
   favoriteCategories   FavoriteCategory[]
+  tournamentGroups     TournamentGroup[]
 
   @@index([userId])
 }
@@ -95,17 +96,23 @@ model Event {
 model Category {
   id           String        @id @default(cuid())
   eventId      String
-  name         String
-  format       String        @default("RUBRIC")
-  createdAt    DateTime      @default(now())
-  event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  participants Participant[]
-  matches      Match[]
-  penaltyRules PenaltyRule[]
-  penaltyLogs  PenaltyLog[]
-  awardRules   AwardRule[]
-  timerConfigs TimerConfig[]
-  timerLogs    TimerLog[]
+  name             String
+  format           String            @default("RUBRIC")
+  tournamentFormat String            @default("KNOCKOUT")
+  pointsWin        Int               @default(3)
+  pointsDraw       Int               @default(1)
+  pointsLoss       Int               @default(0)
+  advancePerGroup  Int               @default(2)
+  createdAt        DateTime          @default(now())
+  event            Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  participants     Participant[]
+  matches          Match[]
+  penaltyRules     PenaltyRule[]
+  penaltyLogs      PenaltyLog[]
+  awardRules       AwardRule[]
+  timerConfigs     TimerConfig[]
+  timerLogs        TimerLog[]
+  tournamentGroups TournamentGroup[]
 
   @@unique([eventId, name])
   @@index([eventId])
@@ -155,9 +162,10 @@ model Participant {
   scores         Score[]
   penaltyLogs    PenaltyLog[]
   timerLogs      TimerLog[]
-  ticketOrders    TicketOrder[]
-  protestTickets  ProtestTicket[]
-  favoriteEntries FavoriteEntry[]
+  ticketOrders         TicketOrder[]
+  protestTickets       ProtestTicket[]
+  favoriteEntries      FavoriteEntry[]
+  tournamentGroupTeams TournamentGroupTeam[]
 
   @@unique([eventId, code])
   @@index([eventId])
@@ -193,13 +201,18 @@ model Match {
   winnerId       String?
   nextMatchId    String?
   nextSlot       String?
-  status         String   @default("PENDING")
+  stage          String           @default("KNOCKOUT")
+  groupId        String?
+  isDraw         Boolean          @default(false)
+  status         String           @default("PENDING")
   updatedBy      String?
-  updatedAt      DateTime @updatedAt
-  event          Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  category       Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  updatedAt      DateTime         @updatedAt
+  event          Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category       Category         @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  group          TournamentGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
 
   @@index([eventId, categoryId])
+  @@index([groupId])
 }
 
 model PenaltyRule {
@@ -460,5 +473,32 @@ model FavoriteEntry {
 
   @@unique([favoriteCategoryId, participantId])
   @@index([favoriteCategoryId])
+  @@index([participantId])
+}
+
+model TournamentGroup {
+  id         String                @id @default(cuid())
+  eventId    String
+  categoryId String?
+  name       String
+  sortOrder  Int                   @default(0)
+  createdAt  DateTime              @default(now())
+  event      Event                 @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category   Category?             @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  teams      TournamentGroupTeam[]
+  matches    Match[]
+
+  @@index([eventId, categoryId])
+}
+
+model TournamentGroupTeam {
+  id            String          @id @default(cuid())
+  groupId       String
+  participantId String
+  group         TournamentGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  participant   Participant     @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, participantId])
+  @@index([groupId])
   @@index([participantId])
 }

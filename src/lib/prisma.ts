@@ -43,7 +43,8 @@ const categoryFields = (
 )?._runtimeDataModel?.models?.Category?.fields;
 const missingCategoryFormatField =
   Array.isArray(categoryFields) &&
-  !categoryFields.some((f) => f.name === "format");
+  (!categoryFields.some((f) => f.name === "format") ||
+    !categoryFields.some((f) => f.name === "tournamentFormat"));
 
 const eventFields = (
   cached as unknown as {
@@ -89,7 +90,9 @@ const isStale =
     typeof (cached as unknown as Record<string, unknown>).ticketItem === "undefined" ||
     typeof (cached as unknown as Record<string, unknown>).protestTicket === "undefined" ||
     typeof (cached as unknown as Record<string, unknown>).favoriteCategory === "undefined" ||
-    typeof (cached as unknown as Record<string, unknown>).favoriteEntry === "undefined");
+    typeof (cached as unknown as Record<string, unknown>).favoriteEntry === "undefined" ||
+    typeof (cached as unknown as Record<string, unknown>).tournamentGroup === "undefined" ||
+    typeof (cached as unknown as Record<string, unknown>).tournamentGroupTeam === "undefined");
 
 const instance = !cached || isStale ? createPrismaClient() : { client: cached, schema: currentSchema };
 

@@ -98,7 +98,16 @@ async function main() {
     data: { eventId: event.id, name: "SMA/SMK", format: "RUBRIC" },
   });
   const catFutsal = await prisma.category.create({
-    data: { eventId: event.id, name: "Futsal Cup", format: "BRACKET" },
+    data: {
+      eventId: event.id,
+      name: "Futsal Cup",
+      format: "BRACKET",
+      tournamentFormat: "GROUP_KNOCKOUT",
+      pointsWin: 3,
+      pointsDraw: 1,
+      pointsLoss: 0,
+      advancePerGroup: 1,
+    },
   });
 
   // Rubric Config (Gerakan di Tempat = AVG, Variasi & Formasi = SUM)
@@ -476,6 +485,58 @@ async function main() {
     data: { eventId: event.id, categoryId: catFutsal.id, code: "F-04", name: "MAN 1 Juara", recapToken: "demo-futsal-04-pointku" },
   });
 
+  // Sample Group Stage (Grup A & Grup B) for Futsal Cup demo
+  const groupA = await prisma.tournamentGroup.create({
+    data: { eventId: event.id, categoryId: catFutsal.id, name: "Grup A", sortOrder: 0 },
+  });
+  const groupB = await prisma.tournamentGroup.create({
+    data: { eventId: event.id, categoryId: catFutsal.id, name: "Grup B", sortOrder: 1 },
+  });
+  await prisma.tournamentGroupTeam.createMany({
+    data: [
+      { groupId: groupA.id, participantId: f1.id },
+      { groupId: groupA.id, participantId: f2.id },
+      { groupId: groupB.id, participantId: f3.id },
+      { groupId: groupB.id, participantId: f4.id },
+    ],
+  });
+  await prisma.match.createMany({
+    data: [
+      {
+        eventId: event.id,
+        categoryId: catFutsal.id,
+        groupId: groupA.id,
+        stage: "GROUP",
+        round: 1,
+        matchOrder: 1,
+        participantAId: f1.id,
+        participantBId: f2.id,
+        scoreA: 3,
+        scoreB: 1,
+        winnerId: f1.id,
+        isDraw: false,
+        status: "FINISHED",
+        updatedBy: "Rina Wulandari",
+      },
+      {
+        eventId: event.id,
+        categoryId: catFutsal.id,
+        groupId: groupB.id,
+        stage: "GROUP",
+        round: 1,
+        matchOrder: 1,
+        participantAId: f3.id,
+        participantBId: f4.id,
+        scoreA: 2,
+        scoreB: 2,
+        winnerId: null,
+        isDraw: true,
+        status: "FINISHED",
+        updatedBy: "Rina Wulandari",
+      },
+    ],
+  });
+
   const finalMatch = await prisma.match.create({
     data: {
       eventId: event.id,
@@ -647,13 +708,22 @@ async function main() {
       sortOrder: 0,
     },
   });
+  const favDanton = await prisma.favoriteCategory.create({
+    data: {
+      eventId: event.id,
+      name: "Danton Terfavorit",
+      sourceType: "IG_MANUAL",
+      rankEnd: 3,
+      sortOrder: 1,
+    },
+  });
   await prisma.favoriteCategory.create({
     data: {
       eventId: event.id,
       name: "Best Supporter",
       sourceType: "TICKET_SUPPORTER",
       rankEnd: 3,
-      sortOrder: 1,
+      sortOrder: 2,
     },
   });
   if (sampleSd && sampleSma) {
@@ -669,6 +739,18 @@ async function main() {
           favoriteCategoryId: favPasukan.id,
           participantId: sampleSma.id,
           count: 980,
+          postUrl: "https://instagram.com/pointku.id",
+        },
+        {
+          favoriteCategoryId: favDanton.id,
+          participantId: sdParticipants[2]?.id ?? sampleSd.id,
+          count: 860,
+          postUrl: "https://instagram.com/pointku.id",
+        },
+        {
+          favoriteCategoryId: favDanton.id,
+          participantId: sampleSma.id,
+          count: 745,
           postUrl: "https://instagram.com/pointku.id",
         },
       ],
