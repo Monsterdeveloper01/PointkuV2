@@ -523,6 +523,7 @@ export async function submitJudgePenaltyAction(input: {
     });
 
     revalidatePath("/juri");
+    revalidatePath(`/juri/nilai/${cleanParticipantId}`);
     revalidatePath(`/events/${verified.event.id}/penalties`);
     revalidatePath(`/events/${verified.event.id}/leaderboard`);
     revalidatePath(`/events/${verified.event.id}/reports`);

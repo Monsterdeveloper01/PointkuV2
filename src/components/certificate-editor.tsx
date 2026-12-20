@@ -152,6 +152,61 @@ export function CertificateEditor({
     return fallback;
   }, [recipients, previewKey]);
 
+  // Keep latest selectedId & elements in refs for non-passive native wheel listener
+  const wheelStateRef = useRef({ selectedId, elements });
+  useEffect(() => {
+    wheelStateRef.current = { selectedId, elements };
+  }, [selectedId, elements]);
+
+  // Native non-passive wheel listener so preventDefault() never warns in Chrome
+  useEffect(() => {
+    const box = canvasBoxRef.current;
+    if (!box) return;
+
+    function onNativeWheel(e: WheelEvent) {
+      const { selectedId: selId, elements: els } = wheelStateRef.current;
+      if (!selId) return;
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const hitEl = target.closest("[data-cert-el-id]");
+      if (!hitEl || hitEl.getAttribute("data-cert-el-id") !== selId) return;
+
+      const el = els.find((item) => item.id === selId);
+      if (!el) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const dir = e.deltaY < 0 ? 1 : -1;
+      if (el.type === "qrcode") {
+        const nextWidth =
+          Math.round(Math.min(35, Math.max(4, el.maxWidthPct + dir * 0.8)) * 10) /
+          10;
+        setElements((prev) =>
+          prev.map((item) =>
+            item.id === selId ? { ...item, maxWidthPct: nextWidth } : item
+          )
+        );
+      } else {
+        const step = el.fontSize >= 80 ? 3 : 2;
+        const nextSize = Math.min(300, Math.max(8, el.fontSize + dir * step));
+        const scale = el.fontSize > 0 ? nextSize / el.fontSize : 1;
+        const nextWidth =
+          Math.round(Math.min(95, Math.max(8, el.maxWidthPct * scale)) * 10) / 10;
+        setElements((prev) =>
+          prev.map((item) =>
+            item.id === selId
+              ? { ...item, fontSize: nextSize, maxWidthPct: nextWidth }
+              : item
+          )
+        );
+      }
+    }
+
+    box.addEventListener("wheel", onNativeWheel, { passive: false });
+    return () => box.removeEventListener("wheel", onNativeWheel);
+  }, [backgroundUrl]);
+
   // Pre-generate QR preview images
   useEffect(() => {
     let active = true;
@@ -326,26 +381,6 @@ export function CertificateEditor({
       origFontSize: el.fontSize,
       origWidthPct: el.maxWidthPct,
     };
-  }
-
-  function handleElementWheel(
-    e: React.WheelEvent<HTMLDivElement>,
-    el: CertificateElement
-  ) {
-    if (el.id !== selectedId) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const dir = e.deltaY < 0 ? 1 : -1;
-    if (el.type === "qrcode") {
-      const nextWidth = Math.round(
-        Math.min(35, Math.max(4, el.maxWidthPct + dir * 0.8)) * 10
-      ) / 10;
-      updateElement(el.id, { maxWidthPct: nextWidth });
-    } else {
-      const step = el.fontSize >= 80 ? 3 : 2;
-      const nextSize = Math.min(300, Math.max(8, el.fontSize + dir * step));
-      updateElement(el.id, { fontSize: nextSize });
-    }
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
@@ -607,8 +642,8 @@ export function CertificateEditor({
                     return (
                       <div
                         key={el.id}
+                        data-cert-el-id={el.id}
                         onPointerDown={(e) => handlePointerDown(e, el)}
-                        onWheel={(e) => handleElementWheel(e, el)}
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedId(el.id);
@@ -677,8 +712,8 @@ export function CertificateEditor({
                   return (
                     <div
                       key={el.id}
+                      data-cert-el-id={el.id}
                       onPointerDown={(e) => handlePointerDown(e, el)}
-                      onWheel={(e) => handleElementWheel(e, el)}
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelectedId(el.id);

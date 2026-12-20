@@ -7,9 +7,15 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  Minus,
+  MinusCircle,
+  Plus,
   Save,
 } from "lucide-react";
-import { submitJudgeScoreAction } from "@/app/juri/actions";
+import {
+  submitJudgePenaltyAction,
+  submitJudgeScoreAction,
+} from "@/app/juri/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,25 +36,50 @@ import {
 
 export interface JudgeScoreParticipantInfo {
   id: string;
-  name: string;
   code: string;
+  categoryId: string;
   categoryName: string;
   existingScores: Record<string, number>;
   existingNotes: string;
   existingTotal: number | null;
 }
 
+export interface JudgeInlinePenaltyRule {
+  id: string;
+  name: string;
+  pointsPerUnit: number;
+  unitLabel: string;
+}
+
+export interface JudgeInlinePenaltyLog {
+  id: string;
+  label: string;
+  qty: number;
+  totalDeduction: number;
+  note: string | null;
+  recordedBy: string;
+}
+
+export interface JudgeInlinePenaltyConfig {
+  judgeName: string;
+  rules: JudgeInlinePenaltyRule[];
+  logs: JudgeInlinePenaltyLog[];
+}
+
 export function JudgeScoreForm({
   participant,
   rubric,
   nextParticipant,
+  penaltyConfig = null,
 }: {
   participant: JudgeScoreParticipantInfo;
   rubric: CategoryRubricConfig | null;
-  nextParticipant: { id: string; code: string; name: string } | null;
+  nextParticipant: { id: string; code: string } | null;
+  penaltyConfig?: JudgeInlinePenaltyConfig | null;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [isPenaltyPending, startPenaltyTransition] = useTransition();
 
   const [scoreInputs, setScoreInputs] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
@@ -66,6 +97,45 @@ export function JudgeScoreForm({
     type: "error" | "success";
     text: string;
   } | null>(null);
+
+  // Inline penalty state (same page, above Catatan Juri)
+  const penaltyRules = penaltyConfig?.rules ?? [];
+  const [penaltyLogs, setPenaltyLogs] = useState<JudgeInlinePenaltyLog[]>(
+    penaltyConfig?.logs ?? []
+  );
+  const [penaltyMode, setPenaltyMode] = useState<"PRESET" | "MANUAL">(
+    penaltyRules.length > 0 ? "PRESET" : "MANUAL"
+  );
+  const [penaltyRuleId, setPenaltyRuleId] = useState(penaltyRules[0]?.id ?? "");
+  const [manualLabel, setManualLabel] = useState("");
+  const [manualPoints, setManualPoints] = useState("10");
+  const [penaltyQty, setPenaltyQty] = useState(1);
+  const [penaltyNote, setPenaltyNote] = useState("");
+  const [penaltyMessage, setPenaltyMessage] = useState<{
+    type: "error" | "success";
+    text: string;
+  } | null>(null);
+
+  const effectivePenaltyMode =
+    penaltyRules.length === 0 && penaltyMode === "PRESET"
+      ? "MANUAL"
+      : penaltyMode;
+  const selectedPenaltyRule = penaltyRules.find((r) => r.id === penaltyRuleId);
+  const penaltyPreview =
+    Math.round(
+      Math.max(
+        0,
+        effectivePenaltyMode === "PRESET"
+          ? (selectedPenaltyRule?.pointsPerUnit ?? 0)
+          : Number(manualPoints) || 0
+      ) *
+        Math.max(1, penaltyQty) *
+        100
+    ) / 100;
+  const totalParticipantPenalty = penaltyLogs.reduce(
+    (sum, log) => sum + log.totalDeduction,
+    0
+  );
 
   const totalItems = rubric
     ? rubric.sections.reduce((acc, s) => acc + s.items.length, 0)
@@ -116,7 +186,7 @@ export function JudgeScoreForm({
 
       setMessage({
         type: "success",
-        text: `Nilai ${participant.name} berhasil disimpan (Total: ${result.totalScore.toFixed(2)}).`,
+        text: `Nilai No. Urut ${participant.code} berhasil disimpan (Total: ${result.totalScore.toFixed(2)}).`,
       });
     });
   }
@@ -124,6 +194,57 @@ export function JudgeScoreForm({
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     saveScore(false);
+  }
+
+  function handleRecordPenalty() {
+    if (!penaltyConfig) return;
+    setPenaltyMessage(null);
+
+    const isPreset = effectivePenaltyMode === "PRESET";
+    if (isPreset && !selectedPenaltyRule) {
+      setPenaltyMessage({ type: "error", text: "Pilih preset pelanggaran." });
+      return;
+    }
+
+    startPenaltyTransition(async () => {
+      const result = await submitJudgePenaltyAction({
+        categoryId: participant.categoryId,
+        participantId: participant.id,
+        ruleId: isPreset ? selectedPenaltyRule?.id : null,
+        label: isPreset ? selectedPenaltyRule?.name : manualLabel,
+        pointsPerUnit: isPreset
+          ? selectedPenaltyRule?.pointsPerUnit
+          : manualPoints,
+        qty: penaltyQty,
+        note: penaltyNote,
+      });
+
+      if (!result.ok) {
+        setPenaltyMessage({ type: "error", text: result.error });
+        return;
+      }
+
+      const newLog: JudgeInlinePenaltyLog = {
+        id: result.logId,
+        label: isPreset
+          ? (selectedPenaltyRule?.name ?? "Pelanggaran")
+          : manualLabel.trim(),
+        qty: penaltyQty,
+        totalDeduction: result.totalDeduction,
+        note: penaltyNote.trim() || null,
+        recordedBy: penaltyConfig.judgeName,
+      };
+      setPenaltyLogs((prev) => [newLog, ...prev]);
+      setPenaltyQty(1);
+      setPenaltyNote("");
+      if (!isPreset) {
+        setManualLabel("");
+      }
+      setPenaltyMessage({
+        type: "success",
+        text: `Pengurangan poin −${result.totalDeduction} dicatat untuk No. Urut ${participant.code}.`,
+      });
+    });
   }
 
   return (
@@ -148,9 +269,6 @@ export function JudgeScoreForm({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="font-mono text-[11px]">
-                  {participant.code}
-                </Badge>
                 <Badge
                   variant="secondary"
                   className="bg-[#EEF2FA] text-[10px] font-semibold text-[#2B468B]"
@@ -164,8 +282,8 @@ export function JudgeScoreForm({
                   </Badge>
                 ) : null}
               </div>
-              <CardTitle className="mt-1 truncate text-lg sm:text-xl">
-                {participant.name}
+              <CardTitle className="mt-1 truncate font-mono text-lg tabular-nums sm:text-xl">
+                No. Urut {participant.code}
               </CardTitle>
             </div>
 
@@ -176,6 +294,16 @@ export function JudgeScoreForm({
                   {filledItems}/{totalItems} item
                 </p>
               </div>
+              {penaltyConfig && totalParticipantPenalty > 0 ? (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-right">
+                  <p className="text-[10px] font-medium text-[#D6000D]">
+                    Penalti
+                  </p>
+                  <p className="text-lg leading-tight font-bold tabular-nums text-[#D6000D]">
+                    −{totalParticipantPenalty}
+                  </p>
+                </div>
+              ) : null}
               <div className="rounded-xl border border-[#2B468B]/20 bg-[#EEF2FA] px-3.5 py-1.5 text-right">
                 <p className="text-[10px] font-medium text-[#2B468B]">
                   Total Skor{" "}
@@ -350,6 +478,231 @@ export function JudgeScoreForm({
               </CardContent>
             </Card>
           ))}
+
+          {penaltyConfig ? (
+            <Card className="overflow-hidden border-red-200/80">
+              <CardHeader className="border-b border-red-100 bg-red-50/60 py-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle className="flex items-center gap-2 text-base text-[#2B2F36]">
+                    <MinusCircle className="size-4 text-[#D6000D]" />
+                    Pengurangan Poin (Penalti)
+                  </CardTitle>
+                  {totalParticipantPenalty > 0 ? (
+                    <Badge className="bg-[#D6000D] text-white tabular-nums hover:bg-[#D6000D]">
+                      Total: −{totalParticipantPenalty}
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className="border-red-200 bg-white text-[11px] text-muted-foreground"
+                    >
+                      Belum ada penalti
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Opsional — langsung catat pengurangan nilai untuk{" "}
+                  <strong>No. Urut {participant.code}</strong> tanpa pindah
+                  halaman.
+                </p>
+              </CardHeader>
+
+              <CardContent className="space-y-4 pt-4">
+                <div className="inline-flex rounded-lg border bg-[#F8FAFC] p-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={
+                      effectivePenaltyMode === "PRESET" ? "default" : "ghost"
+                    }
+                    className="h-8 px-3 text-xs"
+                    onClick={() => setPenaltyMode("PRESET")}
+                    disabled={penaltyRules.length === 0 || isPenaltyPending}
+                  >
+                    Preset Pelanggaran
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={
+                      effectivePenaltyMode === "MANUAL" ? "default" : "ghost"
+                    }
+                    className="h-8 px-3 text-xs"
+                    onClick={() => setPenaltyMode("MANUAL")}
+                    disabled={isPenaltyPending}
+                  >
+                    Manual
+                  </Button>
+                </div>
+
+                {effectivePenaltyMode === "PRESET" ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="inline-pen-rule">Jenis Pelanggaran</Label>
+                    <select
+                      id="inline-pen-rule"
+                      value={penaltyRuleId}
+                      onChange={(e) => setPenaltyRuleId(e.target.value)}
+                      disabled={isPenaltyPending}
+                      className="flex h-10 w-full rounded-lg border border-input bg-background px-3 text-sm shadow-xs outline-none"
+                    >
+                      {penaltyRules.map((rule) => (
+                        <option key={rule.id} value={rule.id}>
+                          {rule.name} (−{rule.pointsPerUnit}/{rule.unitLabel})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-[1fr_130px]">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="inline-pen-label">
+                        Nama Pelanggaran
+                      </Label>
+                      <Input
+                        id="inline-pen-label"
+                        placeholder="Contoh: Melewati garis batas"
+                        value={manualLabel}
+                        onChange={(e) => setManualLabel(e.target.value)}
+                        disabled={isPenaltyPending}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="inline-pen-points">Potongan / Unit</Label>
+                      <Input
+                        id="inline-pen-points"
+                        type="number"
+                        inputMode="decimal"
+                        min="0.01"
+                        step="0.01"
+                        value={manualPoints}
+                        onChange={(e) => setManualPoints(e.target.value)}
+                        disabled={isPenaltyPending}
+                        className="text-right font-mono tabular-nums"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                  <div className="space-y-1.5">
+                    <Label>Jumlah Kejadian</Label>
+                    <div className="inline-flex items-center gap-1.5 rounded-lg border bg-[#F8FAFC] p-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        onClick={() =>
+                          setPenaltyQty((q) => Math.max(1, q - 1))
+                        }
+                        disabled={isPenaltyPending || penaltyQty <= 1}
+                        aria-label="Kurangi jumlah"
+                      >
+                        <Minus className="size-4" />
+                      </Button>
+                      <span className="w-8 text-center font-mono text-sm font-semibold tabular-nums">
+                        {penaltyQty}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        onClick={() =>
+                          setPenaltyQty((q) => Math.min(999, q + 1))
+                        }
+                        disabled={isPenaltyPending}
+                        aria-label="Tambah jumlah"
+                      >
+                        <Plus className="size-4" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 space-y-1.5">
+                    <Label htmlFor="inline-pen-note">
+                      Catatan{" "}
+                      {effectivePenaltyMode === "MANUAL"
+                        ? "(wajib)"
+                        : "(opsional)"}
+                    </Label>
+                    <Input
+                      id="inline-pen-note"
+                      placeholder={
+                        effectivePenaltyMode === "MANUAL"
+                          ? "Alasan pengurangan poin..."
+                          : "Keterangan singkat..."
+                      }
+                      value={penaltyNote}
+                      onChange={(e) => setPenaltyNote(e.target.value)}
+                      disabled={isPenaltyPending}
+                    />
+                  </div>
+
+                  <Button
+                    type="button"
+                    onClick={handleRecordPenalty}
+                    disabled={isPenaltyPending}
+                    className="gap-1.5 bg-[#D6000D] text-white hover:bg-[#B5000B]"
+                  >
+                    <MinusCircle className="size-4" />
+                    {isPenaltyPending
+                      ? "Mencatat..."
+                      : `Catat Penalti (−${penaltyPreview})`}
+                  </Button>
+                </div>
+
+                {penaltyMessage ? (
+                  <p
+                    role={penaltyMessage.type === "error" ? "alert" : "status"}
+                    className={
+                      penaltyMessage.type === "error"
+                        ? "rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                        : "rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700"
+                    }
+                  >
+                    {penaltyMessage.text}
+                  </p>
+                ) : null}
+
+                {penaltyLogs.length > 0 ? (
+                  <div className="space-y-1.5 border-t pt-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Penalti Tercatat ({penaltyLogs.length})
+                    </p>
+                    <div className="space-y-1.5">
+                      {penaltyLogs.map((log) => (
+                        <div
+                          key={log.id}
+                          className="flex items-start justify-between gap-2 rounded-lg border bg-[#F8FAFC] px-3 py-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold text-[#2B2F36]">
+                              {log.label}{" "}
+                              <span className="font-normal text-muted-foreground">
+                                (×{log.qty})
+                              </span>
+                            </p>
+                            {log.note ? (
+                              <p className="italic text-muted-foreground">
+                                “{log.note}”
+                              </p>
+                            ) : null}
+                            <p className="text-[10px] text-muted-foreground">
+                              Dicatat oleh {log.recordedBy}
+                            </p>
+                          </div>
+                          <Badge className="shrink-0 bg-[#D6000D] text-[11px] text-white tabular-nums hover:bg-[#D6000D]">
+                            −{log.totalDeduction}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
 
           <Card>
             <CardContent className="space-y-2 pt-5">

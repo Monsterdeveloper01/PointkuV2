@@ -28,7 +28,6 @@ export interface JudgeCategorySummary {
 
 export interface JudgePickerParticipant {
   id: string;
-  name: string;
   code: string;
   categoryId: string;
   categoryName: string;
@@ -78,9 +77,7 @@ export function JudgeParticipantPicker({
       if (statusFilter === "UNSCORED" && p.score !== null) return false;
       if (statusFilter === "SCORED" && p.score === null) return false;
       if (!q) return true;
-      return (
-        p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)
-      );
+      return p.code.toLowerCase().includes(q);
     });
   }, [categoryParticipants, statusFilter, searchQuery]);
 
@@ -107,7 +104,8 @@ export function JudgeParticipantPicker({
                 <strong className="font-semibold text-foreground">
                   {judgeName}
                 </strong>{" "}
-                &middot; Pilih peserta di bawah untuk membuka form penilaian.
+                &middot; Pilih nomor urut peserta di bawah untuk membuka form
+                penilaian (nama sekolah disembunyikan).
               </CardDescription>
             </div>
 
@@ -207,7 +205,7 @@ export function JudgeParticipantPicker({
               <div className="relative flex-1 sm:max-w-xs">
                 <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder="Cari kode atau nama peserta..."
+                  placeholder="Cari nomor urut peserta..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-9"
@@ -271,12 +269,9 @@ export function JudgeParticipantPicker({
                       }
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <Badge
-                          variant="outline"
-                          className="font-mono text-[11px] font-semibold"
-                        >
-                          {participant.code}
-                        </Badge>
+                        <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                          Nomor Urut
+                        </span>
                         {isScored ? (
                           <Badge className="gap-1 bg-emerald-600 text-[10px] text-white hover:bg-emerald-600 tabular-nums">
                             <CheckCircle2 className="size-3" />
@@ -295,8 +290,8 @@ export function JudgeParticipantPicker({
 
                       <div className="flex items-end justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-base font-semibold text-[#2B2F36] group-hover:text-[#2B468B]">
-                            {participant.name}
+                          <p className="truncate font-mono text-2xl font-bold tracking-tight text-[#2B2F36] tabular-nums group-hover:text-[#2B468B]">
+                            {participant.code}
                           </p>
                           <p className="mt-0.5 text-xs text-muted-foreground">
                             {isScored

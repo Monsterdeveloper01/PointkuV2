@@ -126,7 +126,9 @@ export function ParticipantManager({
           <div>
             <CardTitle>Peserta Lomba</CardTitle>
             <CardDescription>
-              Setiap peserta wajib terdaftar pada satu jenjang/divisi.
+              Setiap peserta wajib terdaftar pada satu jenjang/divisi. Di portal
+              juri, peserta diurutkan &amp; dinilai berdasarkan{" "}
+              <strong>No. Urut</strong> (nama sekolah disembunyikan).
             </CardDescription>
           </div>
           <Badge variant="secondary">{participants.length} peserta</Badge>
@@ -144,7 +146,7 @@ export function ParticipantManager({
             className="grid gap-3 rounded-lg border bg-muted/30 p-4 sm:grid-cols-[120px_160px_1fr_auto] sm:items-end"
           >
             <div className="space-y-1.5">
-              <Label htmlFor="participant-code">Kode Urut</Label>
+              <Label htmlFor="participant-code">No. Urut</Label>
               <Input
                 id="participant-code"
                 placeholder="P-001"

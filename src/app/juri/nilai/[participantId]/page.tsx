@@ -6,6 +6,7 @@ import {
   canJudgeAccessSection,
 } from "@/core/judge-auth";
 import { verifyActiveJudgeSession } from "@/core/judge-auth/session";
+import { compareParticipantCode } from "@/core/participants";
 import { prisma } from "@/lib/prisma";
 import { parseEventRubricConfig } from "@/modules/rubric/validation";
 
@@ -76,14 +77,16 @@ export default async function JudgeScoreParticipantPage({
     redirect("/juri");
   }
 
-  const sameCategoryList = await prisma.participant.findMany({
-    where: {
-      eventId: verified.event.id,
-      categoryId: participant.categoryId,
-    },
-    orderBy: [{ code: "asc" }],
-    select: { id: true, code: true, name: true },
-  });
+  const sameCategoryList = (
+    await prisma.participant.findMany({
+      where: {
+        eventId: verified.event.id,
+        categoryId: participant.categoryId,
+      },
+      orderBy: [{ code: "asc" }],
+      select: { id: true, code: true },
+    })
+  ).sort((a, b) => compareParticipantCode(a.code, b.code));
 
   const scoredSet = new Set(scoredRows.map((s) => s.participantId));
 
@@ -133,6 +136,43 @@ export default async function JudgeScoreParticipantPage({
       }
     : null;
 
+  const canUsePenalty =
+    Boolean(rubricEventModule) && Boolean(verified.judge.canManagePenalty);
+
+  const [penaltyRules, existingPenaltyLogs] = canUsePenalty
+    ? await Promise.all([
+        prisma.penaltyRule.findMany({
+          where: {
+            eventId: verified.event.id,
+            categoryId: participant.categoryId,
+          },
+          orderBy: { createdAt: "asc" },
+          select: {
+            id: true,
+            name: true,
+            pointsPerUnit: true,
+            unitLabel: true,
+          },
+        }),
+        prisma.penaltyLog.findMany({
+          where: {
+            eventId: verified.event.id,
+            categoryId: participant.categoryId,
+            participantId: participant.id,
+          },
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            label: true,
+            qty: true,
+            totalDeduction: true,
+            note: true,
+            recordedBy: true,
+          },
+        }),
+      ])
+    : [[], []];
+
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
       <JudgeHeader
@@ -143,8 +183,8 @@ export default async function JudgeScoreParticipantPage({
         <JudgeScoreForm
           participant={{
             id: participant.id,
-            name: participant.name,
             code: participant.code,
+            categoryId: participant.categoryId,
             categoryName: participant.category.name,
             existingScores,
             existingNotes:
@@ -157,7 +197,15 @@ export default async function JudgeScoreParticipantPage({
               ? {
                   id: nextParticipant.id,
                   code: nextParticipant.code,
-                  name: nextParticipant.name,
+                }
+              : null
+          }
+          penaltyConfig={
+            canUsePenalty
+              ? {
+                  judgeName: verified.judge.name,
+                  rules: penaltyRules,
+                  logs: existingPenaltyLogs,
                 }
               : null
           }

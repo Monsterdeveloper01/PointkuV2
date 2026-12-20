@@ -26,7 +26,6 @@ export interface JudgePenaltyParticipant {
   id: string;
   categoryId: string;
   code: string;
-  name: string;
 }
 
 export interface JudgePenaltyRule {
@@ -41,7 +40,6 @@ export interface JudgePenaltyLogItem {
   id: string;
   categoryName: string;
   participantCode: string;
-  participantName: string;
   label: string;
   qty: number;
   totalDeduction: number;
@@ -203,7 +201,7 @@ export function JudgePenaltyPanel({
                 ) : (
                   catParticipants.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.code} — {p.name}
+                      No. Urut {p.code}
                     </option>
                   ))
                 )}
@@ -398,7 +396,7 @@ export function JudgePenaltyPanel({
               >
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#2B2F36]">
-                    {log.participantCode} — {log.participantName}
+                    No. Urut {log.participantCode}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {log.categoryName} &middot; {log.label} (×{log.qty})

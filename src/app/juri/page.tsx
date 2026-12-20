@@ -22,6 +22,7 @@ import {
   canJudgeAccessSection,
 } from "@/core/judge-auth";
 import { verifyActiveJudgeSession } from "@/core/judge-auth/session";
+import { compareParticipantCode } from "@/core/participants";
 import { prisma } from "@/lib/prisma";
 import { parseEventRubricConfig } from "@/modules/rubric/validation";
 
@@ -153,18 +154,23 @@ export default async function JudgePortalPage() {
 
   const participants =
     allowedCategoryIds.length > 0
-      ? await prisma.participant.findMany({
-          where: {
-            eventId: verified.event.id,
-            categoryId: { in: allowedCategoryIds },
-          },
-          orderBy: [{ category: { name: "asc" } }, { code: "asc" }],
-          select: {
-            id: true,
-            name: true,
-            code: true,
-            category: { select: { id: true, name: true } },
-          },
+      ? (
+          await prisma.participant.findMany({
+            where: {
+              eventId: verified.event.id,
+              categoryId: { in: allowedCategoryIds },
+            },
+            orderBy: [{ category: { name: "asc" } }, { code: "asc" }],
+            select: {
+              id: true,
+              name: true,
+              code: true,
+              category: { select: { id: true, name: true } },
+            },
+          })
+        ).sort((a, b) => {
+          const catCmp = a.category.name.localeCompare(b.category.name, "id");
+          return catCmp !== 0 ? catCmp : compareParticipantCode(a.code, b.code);
         })
       : [];
 
@@ -273,7 +279,6 @@ export default async function JudgePortalPage() {
 
   const pickerParticipants: JudgePickerParticipant[] = participants.map((p) => ({
     id: p.id,
-    name: p.name,
     code: p.code,
     categoryId: p.category.id,
     categoryName: p.category.name,
@@ -297,7 +302,6 @@ export default async function JudgePortalPage() {
         id: p.id,
         categoryId: p.category.id,
         code: p.code,
-        name: p.name,
       }))}
       rules={penaltyRules.map((r) => ({
         id: r.id,
@@ -310,7 +314,6 @@ export default async function JudgePortalPage() {
         id: l.id,
         categoryName: l.category.name,
         participantCode: l.participant.code,
-        participantName: l.participant.name,
         label: l.label,
         qty: l.qty,
         totalDeduction: l.totalDeduction,
@@ -330,7 +333,8 @@ export default async function JudgePortalPage() {
     />
   ) : null;
 
-  const showTabs = canUsePenalty || canUseBracket;
+  const showSeparatePenaltyTab = canUsePenalty && !hasAnyAssignedRubric;
+  const showTabs = showSeparatePenaltyTab || canUseBracket;
 
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
@@ -342,7 +346,7 @@ export default async function JudgePortalPage() {
         {showTabs ? (
           <JudgeRubricPenaltyTabs
             rubricPanel={hasAnyAssignedRubric ? rubricPanel : undefined}
-            penaltyPanel={penaltyPanel ?? undefined}
+            penaltyPanel={showSeparatePenaltyTab ? (penaltyPanel ?? undefined) : undefined}
             bracketPanel={bracketPanel ?? undefined}
           />
         ) : (

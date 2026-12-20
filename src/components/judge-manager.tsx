@@ -513,9 +513,16 @@ export function JudgeManager({
                       : categories.filter((c) =>
                           judge.categoryIds.includes(c.id)
                         );
-                  const hasAnySpecificCriteria = targetCats.some(
+                  const rubricTargetCats = targetCats.filter(
+                    (c) => (rubricSectionsByCategory[c.id]?.length ?? 0) > 0
+                  );
+                  const hasAnySpecificCriteria = rubricTargetCats.some(
                     (c) => (judge.criteriaAssignments[c.id]?.length ?? 0) > 0
                   );
+                  const displayedCats =
+                    judge.categoryIds.length === 0
+                      ? rubricTargetCats
+                      : targetCats;
 
                   return (
                     <TableRow key={judge.id}>
@@ -525,22 +532,31 @@ export function JudgeManager({
                           {judge.categoryIds.length === 0 &&
                           !hasAnySpecificCriteria ? (
                             <Badge variant="default">
-                              Semua Jenjang · Semua Kriteria
+                              {rubricTargetCats.length > 0
+                                ? "Semua Jenjang · Semua Kriteria"
+                                : "Semua Jenjang"}
                             </Badge>
                           ) : (
-                            targetCats.map((cat) => {
-                              const critLabel = formatJudgeCriteriaSummary(
-                                judge.criteriaAssignments,
-                                cat.id,
-                                rubricSectionsByCategory[cat.id] ?? []
-                              );
+                            displayedCats.map((cat) => {
+                              const sections =
+                                rubricSectionsByCategory[cat.id] ?? [];
+                              const hasSections = sections.length > 0;
+                              const critLabel = hasSections
+                                ? formatJudgeCriteriaSummary(
+                                    judge.criteriaAssignments,
+                                    cat.id,
+                                    sections
+                                  )
+                                : null;
                               return (
                                 <Badge
                                   key={cat.id}
                                   variant="outline"
                                   className="border-[#2B468B]/30 bg-[#EEF2FA]/60 text-[11px] font-medium text-[#1E336B]"
                                 >
-                                  {cat.name}: {critLabel}
+                                  {critLabel
+                                    ? `${cat.name}: ${critLabel}`
+                                    : cat.name}
                                 </Badge>
                               );
                             })
