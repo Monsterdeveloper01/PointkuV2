@@ -741,7 +741,12 @@ export function AwardManager({
                 <option value="TOTAL_RAW">
                   Nilai Murni (Sebelum Penalti)
                 </option>
-                <option value="CRITERIA">Kriteria Khusus</option>
+                <option value="CRITERIA">
+                  Kriteria Khusus — Murni (Sebelum Penalti)
+                </option>
+                <option value="CRITERIA_FINAL">
+                  Kriteria Khusus — Setelah Penalti
+                </option>
               </select>
             </div>
 
