@@ -104,6 +104,15 @@ export function CertificateEditor({
     origXPct: number;
     origYPct: number;
   } | null>(null);
+  const resizingRef = useRef<{
+    id: string;
+    handle: "nw" | "ne" | "sw" | "se" | "w" | "e";
+    type: "text" | "qrcode";
+    startX: number;
+    startY: number;
+    origFontSize: number;
+    origWidthPct: number;
+  } | null>(null);
 
   // QR preview cache
   const [qrPreviewMap, setQrPreviewMap] = useState<Record<string, string>>({});
@@ -299,9 +308,85 @@ export function CertificateEditor({
     };
   }
 
+  function handleResizeStart(
+    e: React.PointerEvent<HTMLDivElement>,
+    el: CertificateElement,
+    handle: "nw" | "ne" | "sw" | "se" | "w" | "e"
+  ) {
+    e.stopPropagation();
+    e.preventDefault();
+    setSelectedId(el.id);
+    draggingRef.current = null;
+    resizingRef.current = {
+      id: el.id,
+      handle,
+      type: el.type,
+      startX: e.clientX,
+      startY: e.clientY,
+      origFontSize: el.fontSize,
+      origWidthPct: el.maxWidthPct,
+    };
+  }
+
+  function handleElementWheel(
+    e: React.WheelEvent<HTMLDivElement>,
+    el: CertificateElement
+  ) {
+    if (el.id !== selectedId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const dir = e.deltaY < 0 ? 1 : -1;
+    if (el.type === "qrcode") {
+      const nextWidth = Math.round(
+        Math.min(35, Math.max(4, el.maxWidthPct + dir * 0.8)) * 10
+      ) / 10;
+      updateElement(el.id, { maxWidthPct: nextWidth });
+    } else {
+      const step = el.fontSize >= 80 ? 3 : 2;
+      const nextSize = Math.min(300, Math.max(8, el.fontSize + dir * step));
+      updateElement(el.id, { fontSize: nextSize });
+    }
+  }
+
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    const drag = draggingRef.current;
+    const resize = resizingRef.current;
     const box = canvasBoxRef.current;
+    if (resize && box) {
+      const rect = box.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const dx = e.clientX - resize.startX;
+      const dy = e.clientY - resize.startY;
+      const signX = resize.handle.includes("e") ? 1 : -1;
+      const signY = resize.handle.includes("s") ? 1 : -1;
+
+      if (resize.handle === "w" || resize.handle === "e") {
+        // Resize wrap box width symmetrically around center anchor
+        const deltaPct = (dx * signX * 2 / rect.width) * 100;
+        const nextWidth = Math.round(
+          Math.min(95, Math.max(5, resize.origWidthPct + deltaPct)) * 10
+        ) / 10;
+        updateElement(resize.id, { maxWidthPct: nextWidth });
+        return;
+      }
+
+      // Corner drag: proportional scale (fontSize for text, maxWidthPct for QR)
+      const diagonalDelta = (dx * signX + dy * signY) / 2;
+      if (resize.type === "qrcode") {
+        const deltaPct = (diagonalDelta * 2 / rect.width) * 100;
+        const nextWidth = Math.round(
+          Math.min(35, Math.max(4, resize.origWidthPct + deltaPct)) * 10
+        ) / 10;
+        updateElement(resize.id, { maxWidthPct: nextWidth });
+      } else {
+        const nextFont = Math.round(
+          Math.min(300, Math.max(8, resize.origFontSize + diagonalDelta * 0.65))
+        );
+        updateElement(resize.id, { fontSize: nextFont });
+      }
+      return;
+    }
+
+    const drag = draggingRef.current;
     if (!drag || !box) return;
     const rect = box.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
@@ -327,6 +412,7 @@ export function CertificateEditor({
 
   function handlePointerUp() {
     draggingRef.current = null;
+    resizingRef.current = null;
     setSnapV(false);
     setSnapH(false);
   }
@@ -595,6 +681,7 @@ export function CertificateEditor({
                       <div
                         key={el.id}
                         onPointerDown={(e) => handlePointerDown(e, el)}
+                        onWheel={(e) => handleElementWheel(e, el)}
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedId(el.id);
@@ -627,6 +714,30 @@ export function CertificateEditor({
                             QR
                           </div>
                         )}
+                        {isSel ? (
+                          <>
+                            <div
+                              onPointerDown={(e) => handleResizeStart(e, el, "nw")}
+                              className="absolute -top-1.5 -left-1.5 size-3 cursor-nwse-resize rounded-full border-2 border-[#2B468B] bg-white shadow-xs"
+                              title="Tarik untuk ubah ukuran QR"
+                            />
+                            <div
+                              onPointerDown={(e) => handleResizeStart(e, el, "ne")}
+                              className="absolute -top-1.5 -right-1.5 size-3 cursor-nesw-resize rounded-full border-2 border-[#2B468B] bg-white shadow-xs"
+                              title="Tarik untuk ubah ukuran QR"
+                            />
+                            <div
+                              onPointerDown={(e) => handleResizeStart(e, el, "sw")}
+                              className="absolute -bottom-1.5 -left-1.5 size-3 cursor-nesw-resize rounded-full border-2 border-[#2B468B] bg-white shadow-xs"
+                              title="Tarik untuk ubah ukuran QR"
+                            />
+                            <div
+                              onPointerDown={(e) => handleResizeStart(e, el, "se")}
+                              className="absolute -right-1.5 -bottom-1.5 size-3 cursor-nwse-resize rounded-full border-2 border-[#2B468B] bg-white shadow-xs"
+                              title="Tarik untuk ubah ukuran QR"
+                            />
+                          </>
+                        ) : null}
                       </div>
                     );
                   }
@@ -640,6 +751,7 @@ export function CertificateEditor({
                     <div
                       key={el.id}
                       onPointerDown={(e) => handlePointerDown(e, el)}
+                      onWheel={(e) => handleElementWheel(e, el)}
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelectedId(el.id);
@@ -671,6 +783,42 @@ export function CertificateEditor({
                       )}
                     >
                       {display || "(kosong)"}
+                      {isSel ? (
+                        <>
+                          {/* 4 Canva-style corner handles for fontSize scaling */}
+                          <div
+                            onPointerDown={(e) => handleResizeStart(e, el, "nw")}
+                            className="absolute -top-1.5 -left-1.5 size-3 cursor-nwse-resize rounded-full border-2 border-[#2B468B] bg-white shadow-xs"
+                            title="Tarik pojok untuk perbesar / perkecil teks"
+                          />
+                          <div
+                            onPointerDown={(e) => handleResizeStart(e, el, "ne")}
+                            className="absolute -top-1.5 -right-1.5 size-3 cursor-nesw-resize rounded-full border-2 border-[#2B468B] bg-white shadow-xs"
+                            title="Tarik pojok untuk perbesar / perkecil teks"
+                          />
+                          <div
+                            onPointerDown={(e) => handleResizeStart(e, el, "sw")}
+                            className="absolute -bottom-1.5 -left-1.5 size-3 cursor-nesw-resize rounded-full border-2 border-[#2B468B] bg-white shadow-xs"
+                            title="Tarik pojok untuk perbesar / perkecil teks"
+                          />
+                          <div
+                            onPointerDown={(e) => handleResizeStart(e, el, "se")}
+                            className="absolute -right-1.5 -bottom-1.5 size-3 cursor-nwse-resize rounded-full border-2 border-[#2B468B] bg-white shadow-xs"
+                            title="Tarik pojok untuk perbesar / perkecil teks"
+                          />
+                          {/* 2 side pill handles for wrap box width */}
+                          <div
+                            onPointerDown={(e) => handleResizeStart(e, el, "w")}
+                            className="absolute top-1/2 -left-1 h-4 w-1.5 -translate-y-1/2 cursor-ew-resize rounded-full bg-[#2B468B]"
+                            title="Tarik sisi untuk atur lebar kotak teks"
+                          />
+                          <div
+                            onPointerDown={(e) => handleResizeStart(e, el, "e")}
+                            className="absolute top-1/2 -right-1 h-4 w-1.5 -translate-y-1/2 cursor-ew-resize rounded-full bg-[#2B468B]"
+                            title="Tarik sisi untuk atur lebar kotak teks"
+                          />
+                        </>
+                      ) : null}
                     </div>
                   );
                 })}

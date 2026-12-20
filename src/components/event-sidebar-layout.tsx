@@ -2,12 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeft,
   Award,
   BookOpen,
+  ChevronDown,
   ClipboardCheck,
   ExternalLink,
   FileText,
@@ -19,11 +20,14 @@ import {
   Menu,
   MinusCircle,
   PlusCircle,
+  ScrollText,
+  Search,
   Settings2,
   Trophy,
   UserCheck,
   Users,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { logoutAction } from "@/app/(auth)/actions";
 import { Badge } from "@/components/ui/badge";
@@ -48,6 +52,22 @@ export interface EventSidebarProps {
   hasCertificate?: boolean;
 }
 
+interface SidebarNavItem {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  exact?: boolean;
+  external?: boolean;
+  count?: number;
+  hint?: string;
+}
+
+interface SidebarGroup {
+  id: "setup" | "scoring" | "output";
+  title: string;
+  items: SidebarNavItem[];
+}
+
 export function EventSidebarShell({
   sidebar,
   children,
@@ -57,118 +77,218 @@ export function EventSidebarShell({
 }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
   const basePath = `/events/${sidebar.eventId}`;
 
-  const coreNav = [
-    {
-      label: "Ringkasan",
-      href: basePath,
-      icon: LayoutDashboard,
-      exact: true,
-      count: undefined as number | undefined,
-    },
-    {
-      label: "Jenjang / Divisi",
-      href: `${basePath}/categories`,
-      icon: FolderTree,
-      exact: false,
-      count: sidebar.counts.categories,
-    },
-    {
-      label: "Peserta",
-      href: `${basePath}/participants`,
-      icon: Users,
-      exact: false,
-      count: sidebar.counts.participants,
-    },
-    {
-      label: "Master Juri",
-      href: `${basePath}/judges`,
-      icon: UserCheck,
-      exact: false,
-      count: sidebar.counts.judges,
-    },
-    {
-      label: "Juara & Peringkat",
-      href: `${basePath}/awards`,
-      icon: Award,
-      exact: false,
-      count: undefined as number | undefined,
-    },
-    {
-      label: "Berita Acara & Export",
-      href: `${basePath}/reports`,
-      icon: FileText,
-      exact: false,
-      count: undefined as number | undefined,
-    },
-  ];
-
-  const moduleNav = [
-    ...(sidebar.hasRubric
-      ? [
-          {
-            label: "Rubrik & Bobot",
-            href: `${basePath}/rubric`,
-            icon: ClipboardCheck,
-            external: false,
-          },
-          {
-            label: "Penalti / Pengurangan",
-            href: `${basePath}/penalties`,
-            icon: MinusCircle,
-            external: false,
-          },
-        ]
-      : []),
-    ...(sidebar.hasBracket
-      ? [
-          {
-            label: "Bagan & Bracket",
-            href: `${basePath}/bracket`,
-            icon: GitFork,
-            external: false,
-          },
-        ]
-      : []),
-    ...(sidebar.hasCertificate
-      ? [
-          {
-            label: "E-Sertifikat",
-            href: `${basePath}/certificates`,
-            icon: Award,
-            external: false,
-          },
-        ]
-      : []),
-    ...(sidebar.hasLeaderboard
-      ? [
-          {
-            label: "Atur Leaderboard",
-            href: `${basePath}/leaderboard-settings`,
-            icon: Settings2,
-            external: false,
-          },
-          {
-            label: "Lihat Leaderboard",
-            href: `${basePath}/leaderboard`,
-            icon: Trophy,
-            external: true,
-          },
-        ]
-      : []),
-  ];
-
-  function isActive(href: string, exact: boolean) {
+  function isActive(href: string, exact = false) {
     if (exact) return pathname === href;
     return pathname === href || pathname.startsWith(`${href}/`);
+  }
+
+  const groups: SidebarGroup[] = useMemo(() => {
+    const setupItems: SidebarNavItem[] = [
+      {
+        label: "Jenjang / Divisi",
+        href: `${basePath}/categories`,
+        icon: FolderTree,
+        count: sidebar.counts.categories,
+        hint: "Format Rubrik / Bracket",
+      },
+      {
+        label: "Peserta",
+        href: `${basePath}/participants`,
+        icon: Users,
+        count: sidebar.counts.participants,
+        hint: "Daftar tim & kode",
+      },
+      {
+        label: "Master Juri",
+        href: `${basePath}/judges`,
+        icon: UserCheck,
+        count: sidebar.counts.judges,
+        hint: "PIN & penugasan",
+      },
+    ];
+
+    const scoringItems: SidebarNavItem[] = [
+      ...(sidebar.hasRubric
+        ? [
+            {
+              label: "Rubrik & Bobot",
+              href: `${basePath}/rubric`,
+              icon: ClipboardCheck,
+              hint: "Kriteria & pengali",
+            },
+            {
+              label: "Penalti / Pengurangan",
+              href: `${basePath}/penalties`,
+              icon: MinusCircle,
+              hint: "Preset & log potongan",
+            },
+          ]
+        : []),
+      ...(sidebar.hasBracket
+        ? [
+            {
+              label: "Bagan & Bracket",
+              href: `${basePath}/bracket`,
+              icon: GitFork,
+              hint: "Sistem gugur & skor",
+            },
+          ]
+        : []),
+    ];
+
+    const outputItems: SidebarNavItem[] = [
+      {
+        label: "Juara & Peringkat",
+        href: `${basePath}/awards`,
+        icon: Award,
+        hint: "Custom gelar juara",
+      },
+      ...(sidebar.hasLeaderboard
+        ? [
+            {
+              label: "Atur Leaderboard",
+              href: `${basePath}/leaderboard-settings`,
+              icon: Settings2,
+              hint: "Publik & jadwal buka",
+            },
+            {
+              label: "Lihat Leaderboard",
+              href: `${basePath}/leaderboard`,
+              icon: Trophy,
+              external: true,
+              hint: "Layar publik & proyektor",
+            },
+          ]
+        : []),
+      ...(sidebar.hasCertificate
+        ? [
+            {
+              label: "E-Sertifikat",
+              href: `${basePath}/certificates`,
+              icon: ScrollText,
+              hint: "Editor & unduh ZIP",
+            },
+          ]
+        : []),
+      {
+        label: "Berita Acara & Export",
+        href: `${basePath}/reports`,
+        icon: FileText,
+        hint: "PDF A4, Excel & CSV",
+      },
+    ];
+
+    return [
+      { id: "setup", title: "Persiapan Event", items: setupItems },
+      ...(scoringItems.length > 0
+        ? [{ id: "scoring" as const, title: "Penilaian & Lomba", items: scoringItems }]
+        : []),
+      { id: "output", title: "Hasil & Output", items: outputItems },
+    ];
+  }, [
+    basePath,
+    sidebar.counts.categories,
+    sidebar.counts.participants,
+    sidebar.counts.judges,
+    sidebar.hasRubric,
+    sidebar.hasBracket,
+    sidebar.hasLeaderboard,
+    sidebar.hasCertificate,
+  ]);
+
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+
+  const filteredGroups = useMemo(() => {
+    if (!trimmedQuery) return groups;
+    return groups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter(
+          (item) =>
+            item.label.toLowerCase().includes(trimmedQuery) ||
+            (item.hint ?? "").toLowerCase().includes(trimmedQuery)
+        ),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [groups, trimmedQuery]);
+
+  function toggleGroup(groupId: string) {
+    setCollapsed((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+  }
+
+  function renderNavLink(item: SidebarNavItem) {
+    const Icon = item.icon;
+    const active = !item.external && isActive(item.href, item.exact);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        target={item.external ? "_blank" : undefined}
+        rel={item.external ? "noreferrer" : undefined}
+        onClick={() => setMobileOpen(false)}
+        className={cn(
+          "group relative flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors",
+          active
+            ? "bg-[#EEF2FA] font-semibold text-[#2B468B]"
+            : "font-medium text-[#2B2F36]/85 hover:bg-[#F8FAFC] hover:text-[#2B2F36]"
+        )}
+      >
+        {active ? (
+          <span
+            aria-hidden
+            className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-[#2B468B]"
+          />
+        ) : null}
+        <span className="flex min-w-0 items-center gap-2.5">
+          <Icon
+            className={cn(
+              "size-4 shrink-0",
+              active
+                ? "text-[#2B468B]"
+                : "text-muted-foreground group-hover:text-[#2B468B]"
+            )}
+          />
+          <span className="min-w-0">
+            <span className="block truncate leading-tight">{item.label}</span>
+            {item.hint ? (
+              <span
+                className={cn(
+                  "block truncate text-[10px] font-normal",
+                  active ? "text-[#2B468B]/75" : "text-muted-foreground"
+                )}
+              >
+                {item.hint}
+              </span>
+            ) : null}
+          </span>
+        </span>
+        {item.count !== undefined ? (
+          <span
+            className={cn(
+              "shrink-0 rounded-full px-2 py-0.5 text-[11px] tabular-nums",
+              active
+                ? "bg-[#2B468B] text-white"
+                : "bg-muted text-muted-foreground"
+            )}
+          >
+            {item.count}
+          </span>
+        ) : item.external ? (
+          <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" />
+        ) : null}
+      </Link>
+    );
   }
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-white">
       {/* Brand + Event Switcher */}
-      <div className="space-y-3 border-b px-4 py-4">
+      <div className="space-y-3 border-b px-3.5 py-3.5">
         <div className="flex items-center justify-between gap-2">
           <Link
             href="/dashboard"
@@ -195,8 +315,8 @@ export function EventSidebarShell({
           </button>
         </div>
 
-        <div className="rounded-xl border bg-[#F8FAFC] p-3">
-          <p className="line-clamp-2 text-sm font-bold leading-snug text-[#2B2F36]">
+        <div className="rounded-xl border bg-[#F8FAFC] p-2.5">
+          <p className="line-clamp-2 text-xs font-bold leading-snug text-[#2B2F36]">
             {sidebar.eventTitle}
           </p>
           <div className="mt-2 flex items-center justify-between gap-2">
@@ -216,97 +336,81 @@ export function EventSidebarShell({
             </Link>
           </div>
         </div>
+
+        {/* Quick Menu Search (scalable for many modules) */}
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari menu / modul..."
+            aria-label="Cari menu atau modul"
+            className="h-8 w-full rounded-lg border border-input bg-[#F8FAFC] pr-2.5 pl-8 text-xs outline-none transition-colors placeholder:text-muted-foreground focus:border-[#2B468B]/50 focus:bg-white"
+          />
+        </div>
       </div>
 
       {/* Navigation Menus */}
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
-        <div className="space-y-1">
-          <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Manajemen Event
-          </p>
-          {coreNav.map((item) => {
-            const Icon = item.icon;
-            const active = isActive(item.href, item.exact);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className={cn(
-                  "flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-[#EEF2FA] text-[#2B468B]"
-                    : "text-[#2B2F36]/80 hover:bg-[#F8FAFC] hover:text-[#2B2F36]"
-                )}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Icon
-                    className={cn(
-                      "size-4",
-                      active ? "text-[#2B468B]" : "text-muted-foreground"
-                    )}
-                  />
-                  {item.label}
-                </span>
-                {item.count !== undefined ? (
-                  <span
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-[11px] tabular-nums",
-                      active
-                        ? "bg-[#2B468B] text-white"
-                        : "bg-muted text-muted-foreground"
-                    )}
-                  >
-                    {item.count}
-                  </span>
-                ) : null}
-              </Link>
-            );
-          })}
-        </div>
-
-        {moduleNav.length > 0 ? (
-          <div className="space-y-1">
-            <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Modul Aktif
-            </p>
-            {moduleNav.map((item) => {
-              const Icon = item.icon;
-              const active = !item.external && isActive(item.href, false);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  target={item.external ? "_blank" : undefined}
-                  rel={item.external ? "noreferrer" : undefined}
-                  onClick={() => setMobileOpen(false)}
-                  className={cn(
-                    "flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
-                    active
-                      ? "bg-[#EEF2FA] text-[#2B468B]"
-                      : "text-[#2B2F36]/80 hover:bg-[#F8FAFC] hover:text-[#2B2F36]"
-                  )}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon
-                      className={cn(
-                        "size-4",
-                        active ? "text-[#2B468B]" : "text-muted-foreground"
-                      )}
-                    />
-                    {item.label}
-                  </span>
-                  {item.external ? (
-                    <ExternalLink className="size-3.5 text-muted-foreground" />
-                  ) : null}
-                </Link>
-              );
+      <nav className="flex-1 space-y-4 overflow-y-auto px-2.5 py-3">
+        {/* Pinned Summary */}
+        {!trimmedQuery ? (
+          <div>
+            {renderNavLink({
+              label: "Ringkasan Event",
+              href: basePath,
+              icon: LayoutDashboard,
+              exact: true,
             })}
           </div>
         ) : null}
 
-        <div className="space-y-1.5">
-          <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        {/* Grouped & Collapsible Navigation */}
+        {filteredGroups.length === 0 ? (
+          <p className="px-3 py-4 text-center text-xs text-muted-foreground">
+            Menu &ldquo;{searchQuery}&rdquo; tidak ditemukan.
+          </p>
+        ) : (
+          filteredGroups.map((group) => {
+            const hasActiveChild = group.items.some(
+              (item) => !item.external && isActive(item.href, item.exact)
+            );
+            const isOpen =
+              Boolean(trimmedQuery) ||
+              hasActiveChild ||
+              !collapsed[group.id];
+
+            return (
+              <div key={group.id} className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.id)}
+                  className="flex w-full items-center justify-between rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground transition-colors hover:bg-[#F8FAFC] hover:text-[#2B2F36]"
+                >
+                  <span className="flex items-center gap-1.5">
+                    {group.title}
+                    <span className="rounded bg-muted px-1 py-px text-[9px] font-semibold tabular-nums text-muted-foreground">
+                      {group.items.length}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={cn(
+                      "size-3.5 transition-transform duration-150",
+                      isOpen ? "rotate-0" : "-rotate-90"
+                    )}
+                  />
+                </button>
+                {isOpen ? (
+                  <div className="space-y-0.5">{group.items.map(renderNavLink)}</div>
+                ) : null}
+              </div>
+            );
+          })
+        )}
+
+        {/* Quick Access (always easy to spot) */}
+        <div className="space-y-1.5 border-t pt-3">
+          <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
             Akses Cepat
           </p>
           <Link
@@ -338,7 +442,7 @@ export function EventSidebarShell({
             href="/juri"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm font-medium text-[#2B2F36]/80 transition-colors hover:bg-[#FEF2F2] hover:text-[#D6000D]"
+            className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#2B2F36]/85 transition-colors hover:bg-[#FEF2F2] hover:text-[#D6000D]"
           >
             <span className="flex items-center gap-2.5">
               <KeyRound className="size-4 text-[#D6000D]" />
@@ -350,7 +454,7 @@ export function EventSidebarShell({
             href="/panduan"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm font-medium text-[#2B2F36]/80 transition-colors hover:bg-[#EEF2FA] hover:text-[#2B468B]"
+            className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#2B2F36]/85 transition-colors hover:bg-[#EEF2FA] hover:text-[#2B468B]"
           >
             <span className="flex items-center gap-2.5">
               <BookOpen className="size-4 text-[#2B468B]" />
@@ -362,7 +466,7 @@ export function EventSidebarShell({
       </nav>
 
       {/* Footer User Info */}
-      <div className="border-t px-4 py-3">
+      <div className="border-t px-3.5 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-[#2B2F36]">
