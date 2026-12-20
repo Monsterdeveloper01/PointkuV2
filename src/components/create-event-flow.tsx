@@ -79,7 +79,11 @@ export function CreateEventFlow({
         return;
       }
 
-      router.push(`/events/${result.eventId}`);
+      if (mode === "checkout") {
+        router.push(`/events/${result.eventId}/payment`);
+      } else {
+        router.push(`/events/${result.eventId}`);
+      }
     });
   }
 
@@ -255,8 +259,9 @@ export function CreateEventFlow({
 
             <p className="flex items-start gap-2 text-xs text-muted-foreground">
               <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" />
-              Event aktif langsung bisa diakses juri menggunakan PIN yang
-              dihasilkan.
+              Setelah checkout, Anda akan diarahkan ke halaman transfer Bank
+              Jago &amp; upload bukti pembayaran. Event aktif setelah disetujui
+              admin.
             </p>
           </CardContent>
         </Card>

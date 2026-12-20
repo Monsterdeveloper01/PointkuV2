@@ -191,7 +191,27 @@ export default async function EventOverviewPage({
             </Link>
           </Button>
           {event.status === "DRAFT" ? (
-            <ActivateEventButton eventId={event.id} />
+            event.paymentStatus === "APPROVED" ? (
+              <ActivateEventButton eventId={event.id} />
+            ) : (
+              <Button
+                asChild
+                size="sm"
+                className={
+                  event.paymentStatus === "PENDING"
+                    ? "bg-amber-600 text-white hover:bg-amber-700"
+                    : "bg-[#D6000D] text-white hover:bg-[#B5000B]"
+                }
+              >
+                <Link href={`/events/${event.id}/payment`}>
+                  {event.paymentStatus === "PENDING"
+                    ? "Menunggu Verifikasi Admin"
+                    : event.paymentStatus === "REJECTED"
+                      ? "Upload Ulang Bukti Bayar"
+                      : "Bayar & Upload Bukti"}
+                </Link>
+              </Button>
+            )
           ) : null}
         </div>
       </div>

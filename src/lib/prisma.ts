@@ -43,11 +43,21 @@ const missingCategoryFormatField =
   Array.isArray(categoryFields) &&
   !categoryFields.some((f) => f.name === "format");
 
+const eventFields = (
+  cached as unknown as {
+    _runtimeDataModel?: { models?: { Event?: { fields?: { name: string }[] } } };
+  }
+)?._runtimeDataModel?.models?.Event?.fields;
+const missingEventPaymentField =
+  Array.isArray(eventFields) &&
+  !eventFields.some((f) => f.name === "paymentStatus");
+
 const isStale =
   cached !== undefined &&
   (globalForPrisma.prismaSchema !== currentSchema ||
     missingJudgeBracketField ||
     missingCategoryFormatField ||
+    missingEventPaymentField ||
     typeof (cached as unknown as Record<string, unknown>).user === "undefined" ||
     typeof (cached as unknown as Record<string, unknown>).match === "undefined" ||
     typeof (cached as unknown as Record<string, unknown>).penaltyRule === "undefined" ||

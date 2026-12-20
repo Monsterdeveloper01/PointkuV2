@@ -36,6 +36,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# uploaded payment proofs
+/storage
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

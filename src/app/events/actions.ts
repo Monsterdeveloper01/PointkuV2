@@ -93,7 +93,8 @@ export async function createEventAction(input: {
         description: validated.data.description,
         eventDate: validated.data.eventDate,
         judgePin,
-        status: validated.data.mode === "checkout" ? "ACTIVE" : "DRAFT",
+        status: "DRAFT",
+        paymentStatus: "UNPAID",
         totalPrice,
         modules: {
           create: selectedModules.map((mod) => ({
@@ -131,21 +132,32 @@ export async function activateEventAction(
   }
 
   try {
-    const updated = await prisma.event.updateMany({
+    const event = await prisma.event.findFirst({
       where: {
         id: cleanId,
-        status: "DRAFT",
         OR: [{ userId: user.id }, { userId: null }],
       },
-      data: { status: "ACTIVE" },
+      select: { id: true, status: true, paymentStatus: true },
     });
 
-    if (updated.count === 0) {
+    if (!event) {
+      return { ok: false, error: "Event tidak ditemukan atau bukan milik Anda." };
+    }
+    if (event.status === "ACTIVE") {
+      return { ok: false, error: "Event sudah aktif." };
+    }
+    if (event.paymentStatus !== "APPROVED") {
       return {
         ok: false,
-        error: "Event tidak ditemukan, bukan milik Anda, atau sudah aktif.",
+        error:
+          "Event belum bisa dimulai. Upload bukti pembayaran dan tunggu persetujuan admin terlebih dahulu.",
       };
     }
+
+    await prisma.event.update({
+      where: { id: cleanId },
+      data: { status: "ACTIVE" },
+    });
 
     revalidatePath("/");
     revalidatePath("/dashboard");

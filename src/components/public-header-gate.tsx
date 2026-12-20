@@ -7,7 +7,12 @@ const PUBLIC_EVENT_SUBROUTES = ["/leaderboard", "/bracket/view"];
 /** Hides the public top navbar on panitia sidebar routes and dedicated judge portal routes. */
 export function PublicHeaderGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  if (pathname === "/juri" || pathname.startsWith("/juri/")) {
+  if (
+    pathname === "/juri" ||
+    pathname.startsWith("/juri/") ||
+    pathname === "/pk-ops-9f4k2m7q" ||
+    pathname.startsWith("/pk-ops-9f4k2m7q/")
+  ) {
     return null;
   }
 

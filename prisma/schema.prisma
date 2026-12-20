@@ -47,8 +47,14 @@ model Event {
   judgePin     String
   status       EventStatus   @default(DRAFT)
   eventDate    DateTime?
-  totalPrice   Int           @default(0)
-  createdAt    DateTime      @default(now())
+  totalPrice          Int           @default(0)
+  paymentStatus       String        @default("UNPAID")
+  paymentProofPath    String?
+  paymentSenderName   String?
+  paymentUploadedAt   DateTime?
+  paymentReviewedAt   DateTime?
+  paymentRejectReason String?
+  createdAt           DateTime      @default(now())
   user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   modules      EventModule[]
   categories   Category[]

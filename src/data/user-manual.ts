@@ -31,9 +31,9 @@ export const USER_MANUAL_SECTIONS: ManualSection[] = [
           "Masukkan judul lomba, tanggal pelaksanaan (opsional), dan deskripsi singkat. Modul pilihan Anda otomatis tercentang dan total harga dihitung di sisi server.",
       },
       {
-        heading: "Aktifkan Event & Bagikan Kode PIN",
+        heading: "Transfer & Upload Bukti Pembayaran",
         detail:
-          "Klik Bayar & Aktifkan Event (Simulasi) agar status event berubah menjadi AKTIF dan Kode PIN Juri langsung dibuat otomatis. Event yang berstatus Draf belum bisa dimasuki juri.",
+          "Setelah membuat event, transfer sesuai total tagihan ke rekening resmi Bank Jago 108049309555 a.n. Farel Fadlillah, lalu upload foto/screenshot bukti transfer (PNG/JPG/WEBP, maks. 5 MB) di menu Pembayaran. Event otomatis AKTIF dan Kode PIN bisa dipakai juri segera setelah diverifikasi oleh admin.",
       },
     ],
     tips: [
