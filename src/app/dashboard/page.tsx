@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Calendar, Layers, Plus } from "lucide-react";
+import { EventResetDialog } from "@/components/event-reset-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +14,7 @@ import {
 import { requireUser } from "@/core/auth/session";
 import { formatRupiah } from "@/core/cart";
 import { getEventStatusLabel, type EventStatus } from "@/core/events";
+import { isEventResetEnabled } from "@/core/events/feature-flags";
 import { getPaymentStatusLabel } from "@/core/payments/config";
 import { isEventPaymentUnlocked } from "@/core/payments/guard";
 import { prisma } from "@/lib/prisma";
@@ -30,6 +32,7 @@ const STATUS_BADGE_VARIANT: Record<
 
 export default async function DashboardPage() {
   const user = await requireUser("/dashboard");
+  const eventResetEnabled = isEventResetEnabled();
 
   const events = await prisma.event.findMany({
     where: {
@@ -115,29 +118,37 @@ export default async function DashboardPage() {
                 >
                   <CardHeader className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
-                      <CardTitle className="text-base leading-snug">
+                      <CardTitle className="min-w-0 flex-1 text-base leading-snug">
                         {event.title}
                       </CardTitle>
-                      {unlocked ? (
-                        <Badge variant={STATUS_BADGE_VARIANT[event.status]}>
-                          {getEventStatusLabel(event.status)}
-                        </Badge>
-                      ) : (
-                        <Badge
-                          variant={
-                            event.paymentStatus === "REJECTED"
-                              ? "destructive"
-                              : "secondary"
-                          }
-                          className={
-                            event.paymentStatus === "PENDING"
-                              ? "bg-amber-100 text-amber-800 hover:bg-amber-100"
-                              : undefined
-                          }
-                        >
-                          {getPaymentStatusLabel(event.paymentStatus)}
-                        </Badge>
-                      )}
+                      <div className="flex shrink-0 items-center gap-1">
+                        {unlocked ? (
+                          <Badge variant={STATUS_BADGE_VARIANT[event.status]}>
+                            {getEventStatusLabel(event.status)}
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant={
+                              event.paymentStatus === "REJECTED"
+                                ? "destructive"
+                                : "secondary"
+                            }
+                            className={
+                              event.paymentStatus === "PENDING"
+                                ? "bg-amber-100 text-amber-800 hover:bg-amber-100"
+                                : undefined
+                            }
+                          >
+                            {getPaymentStatusLabel(event.paymentStatus)}
+                          </Badge>
+                        )}
+                        {eventResetEnabled ? (
+                          <EventResetDialog
+                            eventId={event.id}
+                            eventTitle={event.title}
+                          />
+                        ) : null}
+                      </div>
                     </div>
                     <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                       {event.eventDate ? (

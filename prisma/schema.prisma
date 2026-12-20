@@ -244,3 +244,18 @@ model CertificateTemplate {
 
   @@index([eventId])
 }
+
+model EventResetLog {
+  id         String   @id @default(cuid())
+  eventId    String
+  eventTitle String
+  userId     String
+  userName   String
+  userEmail  String
+  summary    Json
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([eventId])
+  @@index([createdAt])
+}

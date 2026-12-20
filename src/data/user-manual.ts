@@ -368,4 +368,62 @@ export const USER_MANUAL_SECTIONS: ManualSection[] = [
       "Gunakan tombol 'Matikan Auto-Refresh' bila ingin memeriksa angka statis sementara.",
     ],
   },
+  {
+    id: "bersihkan-data-event",
+    category: "Memulai",
+    title: "12. Bersihkan Semua Data Testing Event (Butuh Perizinan dari Admin pusat langsung jika ingin menggunakan fitur ini)",
+    badge: "Otorisasi Wajib",
+    summary:
+      "Kosongkan seluruh data uji coba (nilai, penalti, bracket, peserta, juri, jenjang, dan rubrik) sebelum hari-H tanpa menghapus event atau modul yang sudah aktif.",
+    steps: [
+      {
+        heading: "Klik Ikon Gear di Kartu Event",
+        detail:
+          "Buka halaman Dashboard (/dashboard), lalu klik ikon gear (Pengaturan) di pojok kanan atas kartu event yang ingin dibersihkan.",
+      },
+      {
+        heading: "Verifikasi Password & Kalimat Konfirmasi",
+        detail:
+          "Klik 'Bersihkan Semua Data', masukkan password akun login Anda, lalu ketik persis kalimat: \"Saya menghapus data ini dengan sadar\".",
+      },
+      {
+        heading: "Data Operasional Terhapus & Tercatat",
+        detail:
+          "Seluruh data testing akan dibersihkan sementara status pembayaran, modul aktif, dan PIN event tetap utuh. Aktivitas reset ini otomatis dicatat pada log audit admin.",
+      },
+    ],
+    tips: [
+      "Tindakan ini permanen — pastikan Anda tidak menjalankannya pada event yang sudah berjalan dengan nilai resmi.",
+      "Percobaan password yang salah dibatasi otomatis untuk mencegah penyalahgunaan.",
+    ],
+  },
+  {
+    id: "bersihkan-data-event",
+    category: "Memulai",
+    title: "12. Bersihkan Semua Data Testing Event",
+    badge: "Otorisasi Wajib",
+    summary:
+      "Kosongkan seluruh data uji coba (nilai, penalti, bracket, peserta, juri, jenjang, dan rubrik) sebelum hari-H tanpa menghapus event atau modul yang sudah aktif.",
+    steps: [
+      {
+        heading: "Klik Ikon Gear di Kartu Event",
+        detail:
+          "Buka halaman Dashboard (/dashboard), lalu klik ikon gear (Pengaturan) di pojok kanan atas kartu event yang ingin dibersihkan.",
+      },
+      {
+        heading: "Verifikasi Password & Kalimat Konfirmasi",
+        detail:
+          "Klik 'Bersihkan Semua Data', masukkan password akun login Anda, lalu ketik persis kalimat: \"Saya menghapus data ini dengan sadar\".",
+      },
+      {
+        heading: "Data Operasional Terhapus & Tercatat",
+        detail:
+          "Seluruh data testing akan dibersihkan sementara status pembayaran, modul aktif, dan PIN event tetap utuh. Aktivitas reset ini otomatis dicatat pada log audit admin.",
+      },
+    ],
+    tips: [
+      "Tindakan ini permanen — pastikan Anda tidak menjalankannya pada event yang sudah berjalan dengan nilai resmi.",
+      "Percobaan password yang salah dibatasi otomatis untuk mencegah penyalahgunaan.",
+    ],
+  },
 ];
